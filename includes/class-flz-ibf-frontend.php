@@ -243,7 +243,9 @@ final class Flz_Ibf_Frontend {
 			}
 		}
 		$result = Flz_Ibf_Service::abmelden_by_token( $token );
-		$result['redirect'] = add_query_arg( self::MSG_PARAM, $result['code'], $redirect );
+		// Erfolgsmeldung für die Abmeldung statt generischer Anmelde-Notice.
+		$msg_code = $result['ok'] ? 'abgemeldet' : $result['code'];
+		$result['redirect'] = add_query_arg( self::MSG_PARAM, $msg_code, $redirect );
 		return $result;
 	}
 

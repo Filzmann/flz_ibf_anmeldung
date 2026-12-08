@@ -6,6 +6,14 @@ ergänzt.
 
 ## Unreleased
 
+- Fix: Einstellungen (Mail-Absender) speichern jetzt über eigenen Handler
+  mit `ibf_verwaltung` + Nonce — `options.php` verlangte `manage_options`
+  und war für die Rolle `ibf_verwalter` mit 403 blockiert.
+- Fix: Rolle `ibf_verwalter` um `edit_others_posts`, `edit_published_posts`,
+  `publish_posts`, `delete_posts`, `delete_others_posts`,
+  `delete_published_posts` ergänzt — sonst 403 am Fortbildungs-Editor.
+- Fix: Abmelde-Redirect zeigt jetzt die Abmelde- statt der Anmelde-Notice.
+- Tests: Settings-Save (Cap/Nonce/Sanitizing) und MetaBox-Save ergänzt.
 - Erstimplementierung: Custom Post Types `ibf_fortbildung` und `ibf_anmeldung`,
   Rolle/Capability `ibf_verwaltung`, öffentliches Anmeldeformular (Shortcode
   `[ibf_anmeldung]` und Block `flz-ibf/anmeldung`) mit Dubletten-Schutz und

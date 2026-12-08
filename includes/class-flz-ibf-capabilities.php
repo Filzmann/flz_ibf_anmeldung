@@ -24,9 +24,15 @@ final class Flz_Ibf_Capabilities {
 			self::ROLE,
 			self::ROLE_LABEL,
 			array(
-				'read'              => true,
-				self::CAP           => true,
-				'edit_posts'        => true,
+				'read'                   => true,
+				self::CAP                => true,
+				'edit_posts'             => true,
+				'edit_others_posts'      => true,
+				'edit_published_posts'   => true,
+				'publish_posts'          => true,
+				'delete_posts'           => true,
+				'delete_others_posts'    => true,
+				'delete_published_posts' => true,
 			)
 		);
 		$admin = get_role( 'administrator' );

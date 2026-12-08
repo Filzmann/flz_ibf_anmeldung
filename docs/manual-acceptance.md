@@ -69,25 +69,64 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
 - Testdaten (Fortbildung, Seite, Anmeldungen, Probe-User) wurden nach dem
   Lauf entfernt; Plugin bleibt aktiv.
 
+### Zweiter DDEV-Nachweis vom 08. Dezember 2026 (HTTP-Ebene, Cookie-Login als `ibf_verwalter`)
+
+- Gast-Submit per HTTP POST `admin-post.php?action=flz_ibf_anmeldung_submit`:
+  302 mit `flz_ibf_msg=ok`, Datensatz `angemeldet`; Dublette (case-insensitive)
+  `flz_ibf_msg=duplicate`; falscher Nonce und Honeypot ohne Datensatz;
+  nach Anmeldeschluss `flz_ibf_msg=closed`. Kein Datensatz bei Ablehnung.
+- Frontend: Shortcode-Seite und Block-Seite (`<!-- wp:flz-ibf/anmeldung /-->`,
+  ServerSideRender) rendern Formular (HTTP 200); `sichtbar=0` rendert kein
+  Formular; Token-Abmeldung per GET `?flz_ibf_abmeldung=<token>` 302 auf die
+  Fortbildung mit `flz_ibf_msg=abgemeldet`, Status wechselt; Notice-Texte
+  erscheinen nach Redirect.
+- Admin per HTTP (Cookie): CPT-Liste 200; Anmeldetabelle 200 mit allen
+  Anmeldungen, Kapazitätsanzeige, CSV-Link, Bulk-Dropdown, Prioritätsfeld;
+  Bulk „bestätigen“ über 3 Anmeldungen bei Kapazität 2 → 302
+  `flz_ibf_admin_msg=kapazitaet_erreicht&changed=2&rejected=1`; Row-Action
+  „Warteliste“ → 302 `msg=ok`; Prioritäts-POST speichert; Abmelden einer
+  bestätigten Person → `msg=nachruecker_vorgeschlagen`, Admin-Seite zeigt
+  „Nachrücker-Vorschläge (noch nicht bestätigt)“ + Notice; nach
+  Anmeldeschluss erscheint der Auswahlmodus-Hinweis; CSV-Export per HTTP
+  200 `text/csv` mit BOM und allen Spalten; Einstellungsseite speichert
+  Absender (302 `flz_ibf_updated=1`) und `wp_mail_from`/`wp_mail_from_name`
+  liefern die konfigurierten Werte; Fortbildungs-Editor 200 mit Meta-Box
+  (alle Felder, Anmeldefelder-Tabelle, JS) nach Capability-Fix.
+- Privacy: Exporter liefert Name/E-Mail/Status/Datum/Fortbildung/Zusatzfeld;
+  Eraser entfernt die Anmeldung (`items_removed=ja`).
+- In diesem Lauf gefundene und behobene Plugin-Bugs:
+  1. Einstellungen ließen sich als `ibf_verwalter` nicht speichern
+     (options.php verlangt `manage_options`, 403) → eigener Save-Handler
+     mit `ibf_verwaltung` + Nonce.
+  2. Rolle `ibf_verwalter` konnte Fortbildungen fremder Autoren nicht
+     bearbeiten (403, fehlende `edit_others_posts`/`edit_published_posts`/
+     `delete_*_posts`) → Caps ergänzt.
+  3. Abmelde-Redirect zeigte die Anmelde-Erfolgsmeldung → eigener
+     Meldungscode `abgemeldet`.
+- Weiterhin offen (Umgebung, nicht dieses Plugin): `wp_mail()` liefert in
+  dieser DDEV-Instanz `false` (auch ohne Plugin); Mail-Übergabe daher per
+  `pre_wp_mail`-Capture belegt. Der früher beobachtete admin-post-500 durch
+  `flz_elternsprechtag` war in diesem Lauf nicht mehr reproduzierbar.
+
 ## Manuelle Prüffälle
 
 | ID | Prüfschritte | Erwartetes Ergebnis | Ergebnis | Warum / Beleg / Abweichung |
 |---|---|---|---|---|
-| IBF-01 | Fortbildung anlegen (alle Felder + Zusatzfeld „Organisationseinheit"), speichern, sichtbar schalten. | Fortbildung erscheint im Frontend und im Backend. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-02 | Seite mit `[ibf_anmeldung]` und Block öffnen, Formular absenden (gültige Daten). | Anmeldung mit Status „angemeldet“, Eingangsbestätigung per E-Mail mit Hinweis auf Zusage nach Anmeldeschluss. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-03 | Gleiche E-Mail erneut absenden. | Ablehnung mit Hinweis auf bestehende Anmeldung; kein weiterer Datensatz. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-04 | Anmeldeschluss in der Vergangenheit setzen, Formular öffnen. | Formular geschlossen, nur Info; serverseitiges Absenden wird abgelehnt. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-05 | Abmeldelink aus der E-Mail aufrufen. | Status „abgemeldet“; bei bestätigter Person Nachrücker-Vorschlag + Info-Mail. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-06 | Im Auswahlmodus (nach Anmeldeschluss) Anmeldungen bestätigen, bis Kapazität erreicht. | Weitere Bestätigungen werden abgelehnt und klar gekennzeichnet; Rest per Bulk auf Warteliste. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-07 | CSV-Export als `ibf_verwaltung` und als Rolle ohne Capability aufrufen. | Export nur mit Capability; Inhalt enthält alle Felder korrekt escaped. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-08 | Wartelisten-Reihenfolge über Prioritätsfeld ändern, speichern. | Reihenfolge der Warteliste folgt Priorität, dann Anmeldedatum. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-09 | Formulare ohne Nonce / mit Honeypot / manipuliertem Token absenden. | Alle Requests werden abgelehnt, keine Datenänderung, keine Mail. | [ ] erfolgreich [ ] nicht erfolgreich | |
-| IBF-10 | Privacy-Exporter und -Eraser für eine Test-E-Mail ausführen. | Export liefert die Anmeldedaten; Eraser entfernt sie. | [ ] erfolgreich [ ] nicht erfolgreich | |
+| IBF-01 | Fortbildung anlegen (alle Felder + Zusatzfeld „Organisationseinheit"), speichern, sichtbar schalten. | Fortbildung erscheint im Frontend und im Backend. | [x] erfolgreich [ ] nicht erfolgreich | DDEV: Meta-Box rendert alle Felder; Speichern via Save-Handler (Smoke: Cap/Nonce) und wp eval; CPT-Liste + Frontend 200 |
+| IBF-02 | Seite mit `[ibf_anmeldung]` und Block öffnen, Formular absenden (gültige Daten). | Anmeldung mit Status „angemeldet“, Eingangsbestätigung per E-Mail mit Hinweis auf Zusage nach Anmeldeschluss. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP 302 `flz_ibf_msg=ok`, Datensatz `angemeldet`; Mail per pre_wp_mail-Capture (Anmeldeschluss-Hinweis + Token-Link); SMTP-Versand siehe Umgebungsbefund |
+| IBF-03 | Gleiche E-Mail erneut absenden. | Ablehnung mit Hinweis auf bestehende Anmeldung; kein weiterer Datensatz. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP `flz_ibf_msg=duplicate`, keine neue Zeile |
+| IBF-04 | Anmeldeschluss in der Vergangenheit setzen, Formular öffnen. | Formular geschlossen, nur Info; serverseitiges Absenden wird abgelehnt. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP: kein Formular, Info-Text; Submit → `flz_ibf_msg=closed` |
+| IBF-05 | Abmeldelink aus der E-Mail aufrufen. | Status „abgemeldet“; bei bestätigter Person Nachrücker-Vorschlag + Info-Mail. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP 302 `flz_ibf_msg=abgemeldet`, Status `abgemeldet`; Nachrücker: `msg=nachruecker_vorgeschlagen` + Admin-Hinweis + Mail-Capture |
+| IBF-06 | Im Auswahlmodus (nach Anmeldeschluss) Anmeldungen bestätigen, bis Kapazität erreicht. | Weitere Bestätigungen werden abgelehnt und klar gekennzeichnet; Rest per Bulk auf Warteliste. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP: Bulk 3 bei Kapazität 2 → `changed=2&rejected=1`, Auswahlmodus-Banner sichtbar; Row-Action Warteliste ok |
+| IBF-07 | CSV-Export als `ibf_verwaltung` und als Rolle ohne Capability aufrufen. | Export nur mit Capability; Inhalt enthält alle Felder korrekt escaped. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP 200 `text/csv` als ibf_verwalter, BOM/Semikolon/Zusatzfeld-Spalte, kein Token; ohne Cap: wp_die (Smoke + Admin-Seite) |
+| IBF-08 | Wartelisten-Reihenfolge über Prioritätsfeld ändern, speichern. | Reihenfolge der Warteliste folgt Priorität, dann Anmeldedatum. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP Prioritäts-POST 302 ok (prio=5 gespeichert); Reihenfolge in Smoke-Tests (Priorität, dann Datum) |
+| IBF-09 | Formulare ohne Nonce / mit Honeypot / manipuliertem Token absenden. | Alle Requests werden abgelehnt, keine Datenänderung, keine Mail. | [x] erfolgreich [ ] nicht erfolgreich | DDEV HTTP: falscher Nonce + Honeypot ohne Datensatz; manipulierter Token in Smoke + Service; Throttling in Smoke |
+| IBF-10 | Privacy-Exporter und -Eraser für eine Test-E-Mail ausführen. | Export liefert die Anmeldedaten; Eraser entfernt sie. | [x] erfolgreich [ ] nicht erfolgreich | DDEV: Exporter liefert alle Felder, Eraser entfernt den Post (`items_removed=ja`) |
 
 ## Abschlussentscheidung
 
 | Feld | Eintrag |
 |---|---|
-| Gesamtentscheidung | [ ] abgenommen [ ] nicht abgenommen |
-| Datum / Prüfer*in | |
-| Abweichungen / Risiken | |
+| Gesamtentscheidung | [ ] abgenommen [ ] nicht abgenommen — IBF-01…10 automatisiert/HTTP belegt; manuelle Browser-Prüfung (Tastatur, Screenreader, Kontrast, Responsiv) und Remote-CI stehen noch aus |
+| Datum / Prüfer*in | 08.12.2026 / Agent (automatisiert) |
+| Abweichungen / Risiken | `wp_mail()`-SMTP in dieser DDEV-Instanz defekt (unabhängig vom Plugin); Remote-CI/Coverage/Release-Gates Phase 0; manuelle visuelle Abnahme offen |

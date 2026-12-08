@@ -177,4 +177,71 @@ twp_test( 'Admin-Seite rendert Tabelle mit Kapazität und Auswahlmodus; ohne Cap
 	$_GET = array();
 } );
 
+twp_test( 'Einstellungen speichern: Cap+Nonce ok, ungültige Mail wird geleert, ohne Cap/bad Nonce abgelehnt', function () {
+	twp_reset();
+	// ohne Capability
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$GLOBALS['twp']['caps']['editor'] = array( 'read' => true );
+	$_POST = array(
+		'flz_ibf_settings_save' => '1',
+		'_wpnonce_save' => wp_create_nonce( 'flz_ibf_settings_save' ),
+		Flz_Ibf_Mailer::OPTION_SENDER_NAME => 'IBF Team',
+		Flz_Ibf_Mailer::OPTION_SENDER_EMAIL => 'ibf@schule.test',
+	);
+	$r = Flz_Ibf_Settings::handle_save_request();
+	ok( ! $r['ok'] && 'forbidden' === $r['code'], 'Speichern ohne Cap abgelehnt' );
+	ok( false === get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, false ), 'keine Option geschrieben ohne Cap' );
+	// mit Cap, falscher Nonce
+	$GLOBALS['twp']['current_user'] = 'administrator';
+	$_POST['_wpnonce_save'] = 'falsch';
+	$r2 = Flz_Ibf_Settings::handle_save_request();
+	ok( ! $r2['ok'] && 'bad_nonce' === $r2['code'], 'Speichern mit falschem Nonce abgelehnt' );
+	ok( false === get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, false ), 'keine Option geschrieben bei falschem Nonce' );
+	// mit Cap + gültigem Nonce, ungültige E-Mail wird geleert
+	$_POST['_wpnonce_save'] = wp_create_nonce( 'flz_ibf_settings_save' );
+	$_POST[ Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ] = 'kaputt';
+	$r3 = Flz_Ibf_Settings::handle_save_request();
+	ok( $r3['ok'] && 'ok' === $r3['code'], 'Speichern ok' );
+	ok( 'IBF Team' === get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME ), 'Name gespeichert' );
+	ok( '' === get_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ), 'ungültige E-Mail wird geleert' );
+	ok( false !== strpos( $r3['redirect'], 'flz_ibf_updated=1' ), 'Redirect mit Erfolgsmeldung' );
+	// gültige E-Mail + Filter
+	$_POST[ Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ] = 'IBF@Schule.Test';
+	Flz_Ibf_Settings::handle_save_request();
+	ok( 'ibf@schule.test' === get_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ), 'E-Mail normalisiert gespeichert' );
+	ok( 'ibf@schule.test' === Flz_Ibf_Mailer::filter_from_email( 'wordpress@default.test' ), 'wp_mail_from-Filter greift' );
+	ok( 'IBF Team' === Flz_Ibf_Mailer::filter_from_name( 'WordPress' ), 'wp_mail_from_name-Filter greift' );
+	$_POST = array();
+} );
+
+twp_test( 'Fortbildungs-MetaBox-Save: nur mit Cap+Nonce, Felder sanitizen', function () {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	// ohne Cap
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$GLOBALS['twp']['caps']['editor'] = array( 'read' => true );
+	$_POST = array( '_wpnonce_meta' => wp_create_nonce( 'flz_ibf_meta_box' ), 'flz_ibf_meta' => array( 'ort' => 'Raum X' ) );
+	Flz_Ibf_Admin::save_fortbildung( $id );
+	ok( '' === get_post_meta( $id, '_flz_ibf_ort', true ), 'kein Speichern ohne Cap' );
+	// mit Cap, falscher Nonce
+	$GLOBALS['twp']['current_user'] = 'administrator';
+	$_POST['_wpnonce_meta'] = 'falsch';
+	Flz_Ibf_Admin::save_fortbildung( $id );
+	ok( '' === get_post_meta( $id, '_flz_ibf_ort', true ), 'kein Speichern bei falschem Nonce' );
+	// mit Cap + Nonce
+	$_POST['_wpnonce_meta'] = wp_create_nonce( 'flz_ibf_meta_box' );
+	$_POST['flz_ibf_meta'] = array(
+		'datum' => '2027-01-15', 'uhrzeit' => '14:00', 'ort' => 'Raum <b>X</b>',
+		'zielgruppe' => 'alle', 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => '5',
+		'sichtbar' => '1',
+		'felder' => array( array( 'label' => 'OE', 'type' => 'select', 'options' => "A\nB", 'pflicht' => '1' ) ),
+	);
+	Flz_Ibf_Admin::save_fortbildung( $id );
+	$fb = Flz_Ibf_Store::get_fortbildung( $id );
+	ok( '2027-01-15' === $fb['datum'] && 5 === $fb['kapazitaet'] && true === $fb['sichtbar'], 'Felder gespeichert' );
+	ok( 'Raum X' === $fb['ort'], 'Ort sanitizt' );
+	ok( 'oe' === $fb['felder'][0]['key'] && array( 'A', 'B' ) === $fb['felder'][0]['options'], 'Anmeldefeld sanitizt' );
+	$_POST = array();
+} );
+
 echo "structure-smoke: OK\n";
