@@ -11,7 +11,10 @@ Composer-Abhängigkeiten; alle Daten bleiben auf dem eigenen Server.
   Anmeldeschluss, Kapazität, Sichtbarkeit und frei konfigurierbaren
   Anmeldefeldern (Text, Auswahl, Checkbox).
 - Öffentliches Anmeldeformular als Shortcode `[ibf_anmeldung]` und
-  Gutenberg-Block `flz-ibf/anmeldung`. Kein Platzlimit beim Anmelden; das
+  Gutenberg-Block `flz-ibf/anmeldung` (jeweils mit optionaler `id` /
+  `fortbildungId`). Auf der Fortbildungs-Einzelansicht wird das Formular
+  zusätzlich automatisch angehängt, sofern der Inhalt nicht bereits
+  Shortcode oder Block enthält. Kein Platzlimit beim Anmelden; das
   Formular schließt automatisch am Anmeldeschluss.
 - Dubletten-Schutz pro Fortbildung über die E-Mail-Adresse; automatische
   Eingangsbestätigung per E-Mail mit Hinweis, dass die Zusage erst nach dem

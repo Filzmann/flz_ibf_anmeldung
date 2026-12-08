@@ -244,4 +244,52 @@ twp_test( 'Fortbildungs-MetaBox-Save: nur mit Cap+Nonce, Felder sanitizen', func
 	$_POST = array();
 } );
 
+twp_test( 'the_content hängt Formular auf Fortbildungs-Einzelansicht an (ohne Duplikat, sichtbar=0 leer)', function () {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$GLOBALS['twp']['singular'] = 'ibf_fortbildung';
+	$GLOBALS['twp']['queried']  = $id;
+	$GLOBALS['twp']['today']    = '2026-12-10';
+	$out = Flz_Ibf_Frontend::append_form_on_single( '<p>Beschreibung</p>' );
+	ok( false !== strpos( $out, '<p>Beschreibung</p>' ) && false !== strpos( $out, 'flz-ibf-form' ), 'Formular wird angehängt' );
+	ok( 1 === substr_count( $out, 'flz-ibf-formular' ), 'genau einmal' );
+	// Shortcode im Inhalt → kein zweites Formular
+	$out2 = Flz_Ibf_Frontend::append_form_on_single( '[ibf_anmeldung id="' . $id . '"]' );
+	ok( false === strpos( $out2, 'flz-ibf-formular' ), 'kein Anhängen bei vorhandenem Shortcode' );
+	// Block im Inhalt → kein Anhängen
+	$out3 = Flz_Ibf_Frontend::append_form_on_single( '<!-- wp:flz-ibf/anmeldung {"fortbildungId":' . $id . '} /-->' );
+	ok( false === strpos( $out3, 'flz-ibf-formular' ), 'kein Anhängen bei vorhandenem Block' );
+	// nicht sichtbar → nichts anhängen
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'sichtbar' => false, 'anmeldeschluss' => '2026-12-20' ) );
+	ok( '<p>Beschreibung</p>' === Flz_Ibf_Frontend::append_form_on_single( '<p>Beschreibung</p>' ), 'sichtbar=0 hängt nichts an' );
+	// andere Seite → unverändert
+	$GLOBALS['twp']['singular'] = 'page';
+	$GLOBALS['twp']['queried']  = 999;
+	ok( '<p>x</p>' === Flz_Ibf_Frontend::append_form_on_single( '<p>x</p>' ), 'keine Änderung auf anderen Seiten' );
+	$GLOBALS['twp']['singular'] = null;
+} );
+
+twp_test( 'Shortcode/Block ohne ID: auf Fortbildungsseite automatisch, sonst leer (Gast) bzw. Hinweis (Verwaltung)', function () {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	// Gast auf normaler Seite, kein id → leer
+	$GLOBALS['twp']['singular'] = 'page';
+	$GLOBALS['twp']['queried']  = 555;
+	$GLOBALS['twp']['current_user'] = 'gast';
+	$GLOBALS['twp']['caps']['gast'] = array();
+	ok( '' === Flz_Ibf_Frontend::render_shortcode( array() ), 'Gast ohne ID auf Seite sieht nichts' );
+	// Verwaltung sieht Hinweis
+	$GLOBALS['twp']['current_user'] = 'administrator';
+	ok( false !== strpos( Flz_Ibf_Frontend::render_shortcode( array( 'id' => 555 ) ), 'Fortbildung-ID' ), 'Verwaltung sieht Hinweis bei ungültiger ID' );
+	// auf Fortbildungs-Einzelansicht ohne id → Formular
+	$GLOBALS['twp']['singular'] = 'ibf_fortbildung';
+	$GLOBALS['twp']['queried']  = $id;
+	ok( false !== strpos( Flz_Ibf_Frontend::render_shortcode( array() ), 'flz-ibf-form' ), 'ohne id auf Fortbildungsseite rendert Formular' );
+	ok( false !== strpos( Flz_Ibf_Frontend::render_block( array( 'fortbildungId' => 0 ) ), 'flz-ibf-form' ), 'Block ohne ID auf Fortbildungsseite rendert Formular' );
+	$GLOBALS['twp']['singular'] = null;
+} );
+
 echo "structure-smoke: OK\n";

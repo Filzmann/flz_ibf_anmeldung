@@ -103,6 +103,12 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
      `delete_*_posts`) → Caps ergänzt.
   3. Abmelde-Redirect zeigte die Anmelde-Erfolgsmeldung → eigener
      Meldungscode `abgemeldet`.
+- Frontend-Verhalten (dritter DDEV-Nachweis, 08.12.2026): Auf der
+  Fortbildungs-Einzelansicht (sichtbar=1) rendert das Formular automatisch
+  ohne Shortcode im Inhalt; mit Shortcode oder Block im Inhalt exakt einmal
+  (Priorität-8-Fix gegen Doppel-Render); sichtbar=0 rendert kein Formular;
+  Gast-Submit auf der auto-gerenderten Seite 302 `flz_ibf_msg=ok` mit
+  gespeicherten Zusatzfeldern.
 - Weiterhin offen (Umgebung, nicht dieses Plugin): `wp_mail()` liefert in
   dieser DDEV-Instanz `false` (auch ohne Plugin); Mail-Übergabe daher per
   `pre_wp_mail`-Capture belegt. Der früher beobachtete admin-post-500 durch

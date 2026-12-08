@@ -14,7 +14,7 @@ Verwaltung innerbetrieblicher Fortbildungen mit öffentlicher Anmeldung, Warteli
 
 FLZ IBF-Anmeldung verwaltet innerbetriebliche Fortbildungen (Custom Post Type `ibf_fortbildung`) mit frei konfigurierbaren Anmeldefeldern, Datum/Uhrzeit, Ort, Zielgruppe, Anmeldeschluss und Kapazität.
 
-Teilnehmende melden sich ohne Login über Shortcode `[ibf_anmeldung]` oder den Gutenberg-Block `flz-ibf/anmeldung` an. Es wird kein Platzlimit beim Anmelden durchgesetzt; das Formular schließt automatisch am Anmeldeschluss. Doppelte Anmeldungen mit gleicher E-Mail werden pro Fortbildung verhindert, eine Eingangsbestätigung geht automatisch per E-Mail raus, und die Abmeldung erfolgt über einen token-gesicherten Link.
+Teilnehmende melden sich ohne Login über Shortcode `[ibf_anmeldung]` oder den Gutenberg-Block `flz-ibf/anmeldung` an; auf der Fortbildungs-Einzelansicht erscheint das Formular automatisch, sobald die Fortbildung sichtbar ist. Es wird kein Platzlimit beim Anmelden durchgesetzt; das Formular schließt automatisch am Anmeldeschluss. Doppelte Anmeldungen mit gleicher E-Mail werden pro Fortbildung verhindert, eine Eingangsbestätigung geht automatisch per E-Mail raus, und die Abmeldung erfolgt über einen token-gesicherten Link.
 
 Die Verwaltung (Capability `ibf_verwaltung`) sieht je Fortbildung eine sortier- und filterbare Tabelle aller Anmeldungen mit Bulk-Aktionen, Kapazitätsanzeige und CSV-Export. Nach dem Anmeldeschluss (Auswahlmodus) können Anmeldungen bestätigt werden, bis die Kapazität erreicht ist; weitere Bestätigungen werden abgelehnt, die übrigen Anmeldungen auf die Warteliste gesetzt. Beim Abmelden einer bestätigten Person wird die älteste Wartelisten-Anmeldung vorgeschlagen und informiert.
 

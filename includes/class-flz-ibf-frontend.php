@@ -29,6 +29,27 @@ final class Flz_Ibf_Frontend {
 		add_action( 'admin_post_nopriv_' . self::ACTION_SUBMIT, array( __CLASS__, 'handle_submit' ) );
 		add_action( 'init', array( __CLASS__, 'handle_abmeldung' ), 5 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		// Priorität 8: vor do_blocks (9) und do_shortcode (11), damit die
+		// Roh-Marker im Inhalt erkannt werden und nichts doppelt rendert.
+		add_filter( 'the_content', array( __CLASS__, 'append_form_on_single' ), 8 );
+	}
+
+	/**
+	 * Auf der Fortbildungs-Einzelansicht das Formular automatisch anhängen,
+	 * sofern der Inhalt nicht bereits Shortcode oder Block enthält.
+	 */
+	public static function append_form_on_single( string $content ): string {
+		if ( ! is_singular( Flz_Ibf_Store::CPT_FORTBILDUNG ) ) {
+			return $content;
+		}
+		if ( has_shortcode( $content, 'ibf_anmeldung' ) || has_block( 'flz-ibf/anmeldung', $content ) ) {
+			return $content;
+		}
+		$form = self::render_form( get_queried_object_id() );
+		if ( '' === $form ) {
+			return $content;
+		}
+		return $content . $form;
 	}
 
 	/**
@@ -65,7 +86,7 @@ final class Flz_Ibf_Frontend {
 	 */
 	public static function render_block( $attributes ): string {
 		$id = absint( $attributes['fortbildungId'] ?? 0 );
-		if ( ! $id ) {
+		if ( ! $id && is_singular( Flz_Ibf_Store::CPT_FORTBILDUNG ) ) {
 			$id = get_queried_object_id();
 		}
 		return self::render_form( $id );
@@ -77,7 +98,7 @@ final class Flz_Ibf_Frontend {
 	public static function render_shortcode( $atts ): string {
 		$atts = shortcode_atts( array( 'id' => 0 ), (array) $atts, 'ibf_anmeldung' );
 		$id   = absint( $atts['id'] );
-		if ( ! $id ) {
+		if ( ! $id && is_singular( Flz_Ibf_Store::CPT_FORTBILDUNG ) ) {
 			$id = get_queried_object_id();
 		}
 		return self::render_form( $id );
@@ -88,7 +109,16 @@ final class Flz_Ibf_Frontend {
 	 */
 	public static function render_form( int $fortbildung_id ): string {
 		$fortbildung = Flz_Ibf_Store::get_fortbildung( $fortbildung_id );
-		if ( ! $fortbildung || ! $fortbildung['sichtbar'] ) {
+		if ( ! $fortbildung ) {
+			// Hinweis nur für die Verwaltung; Gäste sehen nichts.
+			if ( $fortbildung_id && current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
+				return '<p class="flz-ibf-notice flz-ibf-notice-info">'
+					. esc_html__( 'IBF-Anmeldung: Diese ID ist keine Fortbildung. Bitte im Block/Shortcode eine gültige Fortbildung-ID setzen oder das Formular auf der Fortbildungsseite platzieren.', 'flz_ibf_anmeldung' )
+					. '</p>';
+			}
+			return '';
+		}
+		if ( ! $fortbildung['sichtbar'] ) {
 			return '';
 		}
 		wp_enqueue_style(

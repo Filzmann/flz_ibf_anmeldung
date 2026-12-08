@@ -6,6 +6,11 @@ ergänzt.
 
 ## Unreleased
 
+- Fix: Formular erscheint jetzt automatisch auf der Fortbildungs-
+  Einzelansicht (sichtbar aktiv), auch ohne Shortcode/Block im Inhalt;
+  `the_content` läuft mit Priorität 8, damit vorhandene Shortcodes/Blocks
+  nicht doppelt gerendert werden. Shortcode/Block ohne ID funktionieren auf
+  der Fortbildungsseite; sonst Hinweis für die Verwaltung, für Gäste leer.
 - Fix: Einstellungen (Mail-Absender) speichern jetzt über eigenen Handler
   mit `ibf_verwaltung` + Nonce — `options.php` verlangte `manage_options`
   und war für die Rolle `ibf_verwalter` mit 403 blockiert.

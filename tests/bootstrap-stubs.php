@@ -70,6 +70,7 @@ function twp_reset(): void {
 		'transients' => array(), 'redirects' => array(), 'block_types' => array(),
 		'shortcodes' => array(), 'post_types' => array(), 'enqueued' => array(),
 		'today' => '2026-12-10', 'is_admin' => false, 'wp_die' => null, 'settings' => array(),
+		'singular' => null, 'queried' => 0,
 	);
 }
 
@@ -104,7 +105,9 @@ function wp_specialchars_decode( $s, $quotes = ENT_QUOTES ) { return htmlspecial
 function get_bloginfo( $show = 'name' ) { return 'Testblog'; }
 function has_shortcode( $content, $tag ) { return false !== strpos( (string) $content, '[' . $tag ); }
 function has_block( $block_name, $content = null ) { return false !== strpos( (string) $content, '<!-- wp:' . $block_name ); }
-function is_singular( $post_type = '' ) { return false; }
+function is_singular( $post_type = '' ) {
+	return isset( $GLOBALS['twp']['singular'] ) && ( '' === $post_type || $GLOBALS['twp']['singular'] === $post_type );
+}
 function wp_is_post_revision( $id ) { return false; }
 function esc_html( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
