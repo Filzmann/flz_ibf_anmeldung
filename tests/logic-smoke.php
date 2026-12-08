@@ -113,4 +113,14 @@ twp_test( 'CSV escapt Sonderzeichen korrekt (RFC 4180, Semikolon)', function () 
 	ok( 0 === strpos( $csv, 'Name;Notiz' ), 'Header steht in erster Zeile' );
 } );
 
+/* --- Notiz-Tags --- */
+twp_test( 'Notiz wird in eindeutige Tags zerlegt und normalisiert', function () {
+	ok( array( 'mehrfach teilgenommen', 'zu wenig Arbeitsvolumen' ) === Flz_Ibf_Logic::notiz_tags( 'mehrfach teilgenommen, zu wenig Arbeitsvolumen , mehrfach teilgenommen' ), 'split+trim+unique' );
+	ok( array() === Flz_Ibf_Logic::notiz_tags( ' , , ' ), 'leere Tags werden verworfen' );
+	ok( 'a, b' === Flz_Ibf_Logic::sanitize_notiz( "a,\nb\t" ), 'sanitize: Zeilenumbruch/Tabs raus, kommagetrennt normalisiert' );
+	$long = str_repeat( 'x', 600 );
+	ok( 500 >= strlen( Flz_Ibf_Logic::sanitize_notiz( $long ) ), 'Länge auf 500 begrenzt' );
+	ok( false === strpos( Flz_Ibf_Logic::sanitize_notiz( '<b>fett</b>' ), '<b>' ), 'HTML-Tags entfernt' );
+} );
+
 echo "logic-smoke: OK\n";

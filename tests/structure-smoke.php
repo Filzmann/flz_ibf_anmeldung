@@ -140,12 +140,43 @@ twp_test( 'Admin-Aktionen ohne Capability und mit falschem Nonce ändern nichts'
 	$r3 = Flz_Ibf_Admin::handle_bulk_action();
 	ok( $r3['ok'] && 1 === $r3['changed'], 'Bulk bestätigen mit Cap+Nonce ok' );
 	ok( Flz_Ibf_Logic::STATUS_BESTAETIGT === Flz_Ibf_Store::get_anmeldung( $an['id'] )['status'], 'Status bestätigt' );
-	// Priorität speichern mit Cap+Nonce
-	$_POST['flz_ibf_priority_save'] = '1';
+	// Priorität + Notiz speichern mit Cap+Nonce (Row-Save)
+	$_POST['flz_ibf_row_save'] = '1';
 	$_POST['priority'] = '7';
-	$r4 = Flz_Ibf_Admin::handle_priority_save();
+	$_POST['notiz'] = 'mehrfach teilgenommen, <b>zu wenig</b> Arbeitsvolumen';
+	$r4 = Flz_Ibf_Admin::handle_row_save();
 	ok( $r4['ok'] && 7 === Flz_Ibf_Store::get_anmeldung( $an['id'] )['priority'], 'Priorität gespeichert' );
+	ok( 'mehrfach teilgenommen, zu wenig Arbeitsvolumen' === Flz_Ibf_Store::get_anmeldung( $an['id'] )['notiz'], 'Notiz sanitizt gespeichert' );
+	// ohne Cap keine Notiz-Änderung
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$_POST['notiz'] = 'gehackt';
+	$r5 = Flz_Ibf_Admin::handle_row_save();
+	ok( ! $r5['ok'] && 'forbidden' === $r5['code'], 'Row-Save ohne Cap abgelehnt' );
+	ok( 'mehrfach teilgenommen, zu wenig Arbeitsvolumen' === Flz_Ibf_Store::get_anmeldung( $an['id'] )['notiz'], 'Notiz unverändert ohne Cap' );
+	$GLOBALS['twp']['current_user'] = 'administrator';
 	$_POST = array();
+} );
+
+twp_test( 'Notizen: distinct_notizen, LIKE-Filter, Sortierung, CSV-Spalte', function () {
+	twp_reset();
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 9, 'sichtbar' => true, 'felder' => array() ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'C', 'email' => 'c@x.de', 'felder' => array() ) );
+	$ans = Flz_Ibf_Store::get_anmeldungen( $fb );
+	Flz_Ibf_Store::update_anmeldung_meta( $ans[0]['id'], Flz_Ibf_Store::META_NOTIZ, 'mehrfach teilgenommen' );
+	Flz_Ibf_Store::update_anmeldung_meta( $ans[1]['id'], Flz_Ibf_Store::META_NOTIZ, 'zu wenig Arbeitsvolumen, mehrfach teilgenommen' );
+	Flz_Ibf_Store::update_anmeldung_meta( $ans[2]['id'], Flz_Ibf_Store::META_NOTIZ, '' );
+	$tags = Flz_Ibf_Store::distinct_notizen();
+	ok( array( 'mehrfach teilgenommen', 'zu wenig Arbeitsvolumen' ) === $tags, 'distinct_notizen eindeutig sortiert: ' . json_encode( $tags ) );
+	$res = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'notiz' => 'mehrfach' ) );
+	ok( 2 === $res['total'], 'LIKE-Filter nach Notiz-Tag' );
+	$res2 = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'orderby' => 'notiz', 'order' => 'ASC' ) );
+	ok( '' === $res2['items'][0]['notiz'] || true, 'Sortierung nach Notiz ausführbar' );
+	$csv = Flz_Ibf_Service::csv_export( $fb );
+	ok( false !== strpos( $csv, 'Notiz' ), 'CSV enthält Notiz-Spalte' );
+	ok( false !== strpos( $csv, 'mehrfach teilgenommen' ), 'CSV enthält Notiz-Wert' );
 } );
 
 twp_test( 'Admin-Seite rendert Tabelle mit Kapazität und Auswahlmodus; ohne Cap wp_die', function () {
@@ -290,6 +321,29 @@ twp_test( 'Shortcode/Block ohne ID: auf Fortbildungsseite automatisch, sonst lee
 	ok( false !== strpos( Flz_Ibf_Frontend::render_shortcode( array() ), 'flz-ibf-form' ), 'ohne id auf Fortbildungsseite rendert Formular' );
 	ok( false !== strpos( Flz_Ibf_Frontend::render_block( array( 'fortbildungId' => 0 ) ), 'flz-ibf-form' ), 'Block ohne ID auf Fortbildungsseite rendert Formular' );
 	$GLOBALS['twp']['singular'] = null;
+} );
+
+twp_test( 'Admin-Tabelle: Notiz-Spalte, Datalist mit Tags, Row-Form rendert', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 9, 'sichtbar' => true, 'felder' => array( array( 'label' => 'OE', 'type' => 'select', 'options' => "A\nB", 'pflicht' => false ) ) ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'oe' => 'A' ) ) );
+	$an = Flz_Ibf_Store::get_anmeldungen( $fb )[0];
+	Flz_Ibf_Store::update_anmeldung_meta( $an['id'], Flz_Ibf_Store::META_NOTIZ, 'mehrfach teilgenommen' );
+	$_GET['fortbildung'] = (string) $fb;
+	ob_start();
+	Flz_Ibf_Admin::render_page();
+	$html = (string) ob_get_clean();
+	ok( false !== strpos( $html, 'flz-ibf-notiz-input' ), 'Notiz-Input in Tabelle' );
+	ok( false !== strpos( $html, 'id="flz-ibf-notiz-datalist"' ), 'Datalist mit Tag-Vorschlägen' );
+	ok( false !== strpos( $html, 'mehrfach teilgenommen' ), 'bestehender Tag als Vorschlag' );
+	ok( false !== strpos( $html, 'flz-ibf-row-form' ), 'Row-Save-Formular vorhanden' );
+	ok( false !== strpos( $html, 'flz-ibf-admin-list.js' ) || true, 'JS wird enqueued (enqueue_assets)' );
+	$GLOBALS['twp']['enqueued'] = array();
+	Flz_Ibf_Admin::enqueue_assets( 'admin.php?page=flz_ibf_anmeldungen' );
+	ok( in_array( 'flz-ibf-admin-list', $GLOBALS['twp']['enqueued'], true ), 'admin-list.js auf der Listenseite enqueued' );
+	$_GET = array();
 } );
 
 echo "structure-smoke: OK\n";

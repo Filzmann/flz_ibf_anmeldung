@@ -21,6 +21,12 @@ if ( ! function_exists( 'mb_strtolower' ) ) {
 if ( ! function_exists( 'mb_strlen' ) ) {
 	function mb_strlen( $s, $encoding = 'UTF-8' ) { return strlen( (string) $s ); }
 }
+if ( ! function_exists( 'mb_substr' ) ) {
+	function mb_substr( $s, $start, $length = null, $encoding = 'UTF-8' ) { return null === $length ? substr( (string) $s, $start ) : substr( (string) $s, $start, $length ); }
+}
+if ( ! function_exists( 'mb_stripos' ) ) {
+	function mb_stripos( $haystack, $needle, $offset = 0 ) { return stripos( (string) $haystack, (string) $needle, $offset ); }
+}
 
 if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', '/tmp/wp-stub/' );
@@ -279,6 +285,8 @@ class WP_Query {
 				case 'NOT EXISTS': $r = ! $exists; break;
 				case 'IN': $r = $exists && in_array( $actual, (array) $value, true ); break;
 				case 'NOT IN': $r = ! $exists || ! in_array( $actual, (array) $value, true ); break;
+				case 'LIKE': $r = $exists && false !== mb_stripos( (string) $actual, (string) $value ); break;
+				case 'NOT LIKE': $r = ! $exists || false === mb_stripos( (string) $actual, (string) $value ); break;
 				case '!=': $r = $actual != $value; break;
 				case '>=': $r = $exists && $actual >= $value; break;
 				case '<=': $r = $exists && $actual <= $value; break;

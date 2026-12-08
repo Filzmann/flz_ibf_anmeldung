@@ -21,7 +21,7 @@ final class Flz_Ibf_Csv {
 		if ( ! $fortbildung ) {
 			return '';
 		}
-		$headers = array( 'ID', 'Name', 'E-Mail', 'Status', 'Priorität', 'Angemeldet am' );
+		$headers = array( 'ID', 'Name', 'E-Mail', 'Status', 'Priorität', 'Notiz', 'Angemeldet am' );
 		foreach ( $fortbildung['felder'] as $feld ) {
 			$headers[] = $feld['label'];
 		}
@@ -33,6 +33,7 @@ final class Flz_Ibf_Csv {
 				$an['email'],
 				$an['status'],
 				$an['priority'],
+				$an['notiz'],
 				$an['created'],
 			);
 			foreach ( $fortbildung['felder'] as $feld ) {

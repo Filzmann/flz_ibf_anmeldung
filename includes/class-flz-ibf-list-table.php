@@ -42,6 +42,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 		}
 		$columns['status']   = __( 'Status', 'flz_ibf_anmeldung' );
 		$columns['priority'] = __( 'Priorität', 'flz_ibf_anmeldung' );
+		$columns['notiz']    = __( 'Notiz (Tags)', 'flz_ibf_anmeldung' );
 		$columns['created']  = __( 'Angemeldet am', 'flz_ibf_anmeldung' );
 		return $columns;
 	}
@@ -52,6 +53,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			'email'    => array( 'email', false ),
 			'status'   => array( 'status', false ),
 			'priority' => array( 'priority', false ),
+			'notiz'    => array( 'notiz', false ),
 			'created'  => array( 'created', true ),
 		);
 		foreach ( $this->fortbildung['felder'] as $feld ) {
@@ -75,6 +77,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 		$search   = isset( $_REQUEST['s'] ) ? sanitize_text_field( (string) wp_unslash( $_REQUEST['s'] ) ) : '';
 		$orderby  = isset( $_REQUEST['orderby'] ) ? sanitize_key( (string) wp_unslash( $_REQUEST['orderby'] ) ) : 'created';
 		$order    = isset( $_REQUEST['order'] ) ? strtoupper( sanitize_key( (string) wp_unslash( $_REQUEST['order'] ) ) ) : 'ASC';
+		$notiz    = isset( $_REQUEST['notiz'] ) ? Flz_Ibf_Logic::clean_text( (string) wp_unslash( $_REQUEST['notiz'] ) ) : '';
 
 		$feld_filter = array();
 		foreach ( $this->fortbildung['felder'] as $feld ) {
@@ -93,14 +96,15 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 		$res = Flz_Ibf_Store::query_anmeldungen(
 			$this->fortbildung_id,
 			array(
-				'status'      => $status,
-				'search'      => $search,
-				'feld'        => $feld_filter,
-				'orderby'     => $orderby,
+				'status'       => $status,
+				'search'       => $search,
+				'feld'         => $feld_filter,
+				'notiz'        => $notiz,
+				'orderby'      => $orderby,
 				'orderby_feld' => $orderby_feld,
-				'order'       => $order,
-				'per_page'    => $per_page,
-				'paged'       => $current,
+				'order'        => $order,
+				'per_page'     => $per_page,
+				'paged'        => $current,
 			)
 		);
 		$this->items = $res['items'];
@@ -166,17 +170,30 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 	}
 
 	public function column_priority( $item ): string {
-		// Inputs hängen per form-Attribut am externen Prioritäts-Formular
+		// Inputs hängen per form-Attribut am externen Row-Save-Formular
 		// (keine verschachtelten Formulare im Tabellen-Markup).
 		return sprintf(
-			'<input type="hidden" name="anmeldung" value="%d" form="flz-ibf-priority-form" />'
+			'<input type="hidden" name="anmeldung" value="%d" form="flz-ibf-row-form" />'
 			. '<label class="screen-reader-text" for="flz-ibf-prio-%1$d">%s</label>'
-			. '<input type="number" id="flz-ibf-prio-%1$d" name="priority" value="%d" min="0" step="1" class="small-text" form="flz-ibf-priority-form" />'
-			. ' <button class="button button-small" type="submit" form="flz-ibf-priority-form">%s</button>',
+			. '<input type="number" id="flz-ibf-prio-%1$d" name="priority" value="%d" min="0" step="1" class="small-text" form="flz-ibf-row-form" />'
+			. ' <button class="button button-small" type="submit" form="flz-ibf-row-form">%s</button>',
 			(int) $item['id'],
 			esc_html__( 'Priorität', 'flz_ibf_anmeldung' ),
 			(int) $item['priority'],
 			esc_html__( 'Speichern', 'flz_ibf_anmeldung' )
+		);
+	}
+
+	public function column_notiz( $item ): string {
+		return sprintf(
+			'<label class="screen-reader-text" for="flz-ibf-notiz-%1$d">%s</label>'
+			. '<input type="text" id="flz-ibf-notiz-%1$d" name="notiz" value="%s" maxlength="500" '
+			. 'class="flz-ibf-notiz-input" list="flz-ibf-notiz-datalist" form="flz-ibf-row-form" '
+			. 'placeholder="%s" autocomplete="off" />',
+			(int) $item['id'],
+			esc_html__( 'Interne Notiz (Tags, kommagetrennt)', 'flz_ibf_anmeldung' ),
+			esc_attr( (string) $item['notiz'] ),
+			esc_attr__( 'z. B. mehrfach teilgenommen', 'flz_ibf_anmeldung' )
 		);
 	}
 
@@ -226,6 +243,18 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 		}
 		$base = admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG . '&page=' . Flz_Ibf_Admin::PAGE . '&fortbildung=' . $this->fortbildung_id );
 		echo '<div class="alignleft actions">';
+		// Notiz-Tag-Filter
+		$notiz_current = isset( $_REQUEST['notiz'] ) ? (string) wp_unslash( $_REQUEST['notiz'] ) : '';
+		$tags          = Flz_Ibf_Store::distinct_notizen();
+		if ( array() !== $tags ) {
+			echo '<label class="screen-reader-text" for="flz-ibf-filter-notiz">' . esc_html__( 'Nach Notiz-Tag filtern', 'flz_ibf_anmeldung' ) . '</label>';
+			echo '<select name="notiz" id="flz-ibf-filter-notiz">';
+			echo '<option value="">' . esc_html__( 'Alle Notizen', 'flz_ibf_anmeldung' ) . '</option>';
+			foreach ( $tags as $tag ) {
+				printf( '<option value="%s"%s>%s</option>', esc_attr( $tag ), selected( $notiz_current, $tag, false ), esc_html( $tag ) );
+			}
+			echo '</select>';
+		}
 		foreach ( $this->fortbildung['felder'] as $feld ) {
 			if ( Flz_Ibf_Logic::FELD_TYP_SELECT !== $feld['type'] || array() === $feld['options'] ) {
 				continue;

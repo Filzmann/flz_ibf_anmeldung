@@ -103,6 +103,14 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
      `delete_*_posts`) → Caps ergänzt.
   3. Abmelde-Redirect zeigte die Anmelde-Erfolgsmeldung → eigener
      Meldungscode `abgemeldet`.
+- Notiz-Feature (DDEV, 08.12.2026, vierte Runde): Admin-Tabelle zeigt
+  Notiz-Spalte mit Datalist (`flz-ibf-notiz-datalist`) und enqueued
+  `admin-list.js`; Row-Save per HTTP POST speichert Priorität + Notiz
+  (302 `msg=ok`, sanitizt: `mehrfach teilgenommen, zu wenig Arbeitsvolumen`);
+  `distinct_notizen()` liefert eindeutige Tags; Filter `&notiz=mehrfach`
+  zeigt nur passende Zeilen; `orderby=notiz` sortiert korrekt; CSV-Export
+  enthält die Notiz-Spalte. Smoke-Tests decken Tag-Parsing, Sanitizing,
+  Row-Save-Rechte, LIKE-Filter und CSV ab.
 - Frontend-Verhalten (dritter DDEV-Nachweis, 08.12.2026): Auf der
   Fortbildungs-Einzelansicht (sichtbar=1) rendert das Formular automatisch
   ohne Shortcode im Inhalt; mit Shortcode oder Block im Inhalt exakt einmal

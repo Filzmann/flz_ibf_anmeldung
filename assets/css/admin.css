@@ -42,6 +42,43 @@
   align-items: center;
 }
 
+.flz-ibf-notiz-input {
+  width: 100%;
+  min-width: 12rem;
+}
+
+.flz-ibf-notiz-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0.25rem 0;
+  padding: 0.35rem;
+  background: #fff;
+  border: 1px solid #c3c4c7;
+  border-radius: 3px;
+  max-width: 28rem;
+  position: relative;
+  z-index: 10;
+}
+
+.flz-ibf-notiz-badge {
+  cursor: pointer;
+  border: 1px solid #2271b1;
+  background: #f0f6fb;
+  color: #2271b1;
+  border-radius: 10px;
+  padding: 0.1rem 0.55rem;
+  font-size: 0.85em;
+}
+
+.flz-ibf-notiz-badge:hover,
+.flz-ibf-notiz-badge:focus {
+  background: #2271b1;
+  color: #fff;
+  outline: 2px solid #135e96;
+  outline-offset: 1px;
+}
+
 .flz-ibf-felder-table th {
   text-align: left;
 }

@@ -25,6 +25,10 @@ Composer-Abhängigkeiten; alle Daten bleiben auf dem eigenen Server.
   Zusatzfeldern), Bulk-Aktionen (bestätigen, Warteliste, abmelden),
   Kapazitätsanzeige, Auswahlmodus nach dem Anmeldeschluss (weitere
   Bestätigungen werden ab Kapazität abgelehnt) und CSV-Export.
+- Interne Notiz pro Anmeldung (Tag-fähig, kommagetrennt, z. B. „mehrfach
+  teilgenommen“): Eingabe in der Tabelle mit Tag-Badges beim Fokus
+  (bestehende Tags + Standard-Vorschläge), sortier- und filterbar,
+  im CSV-Export und im Privacy-Export enthalten.
 - Nachrücken: Beim Abmelden einer bestätigten Person wird die älteste
   Wartelisten-Anmeldung vorgeschlagen und per E-Mail über den freien Platz
   informiert; die Zusage erfolgt erst nach Prüfung durch die Verwaltung.

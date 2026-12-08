@@ -69,6 +69,7 @@ final class Flz_Ibf_Privacy {
 				array( 'name' => 'Name', 'value' => $an['name'] ),
 				array( 'name' => 'E-Mail', 'value' => $an['email'] ),
 				array( 'name' => 'Status', 'value' => $an['status'] ),
+				array( 'name' => 'Interne Notiz', 'value' => $an['notiz'] ),
 				array( 'name' => 'Angemeldet am', 'value' => $an['created'] ),
 				array( 'name' => 'Fortbildung', 'value' => $fb ? $fb['title'] : (string) $an['fortbildung_id'] ),
 			);

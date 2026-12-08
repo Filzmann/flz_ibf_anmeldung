@@ -6,6 +6,7 @@
  * @var array $fortbildung
  * @var array $counts
  * @var array $nachruecker
+ * @var array $notiz_tags
  * @var bool  $auswahlmodus
  * @var string $csv_url
  *
@@ -68,11 +69,16 @@ $status_labels = array(
 		$table->display();
 		?>
 	</form>
-	<form id="flz-ibf-priority-form" method="post" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+	<form id="flz-ibf-row-form" method="post" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
 		<input type="hidden" name="post_type" value="<?php echo esc_attr( Flz_Ibf_Store::CPT_FORTBILDUNG ); ?>" />
 		<input type="hidden" name="page" value="<?php echo esc_attr( Flz_Ibf_Admin::PAGE ); ?>" />
 		<input type="hidden" name="fortbildung" value="<?php echo esc_attr( (string) $fortbildung['id'] ); ?>" />
-		<input type="hidden" name="flz_ibf_priority_save" value="1" />
+		<input type="hidden" name="flz_ibf_row_save" value="1" />
 		<?php wp_nonce_field( Flz_Ibf_Admin::NONCE_ADMIN ); ?>
 	</form>
+	<datalist id="flz-ibf-notiz-datalist">
+		<?php foreach ( $notiz_tags as $tag ) : ?>
+			<option value="<?php echo esc_attr( $tag ); ?>"></option>
+		<?php endforeach; ?>
+	</datalist>
 </div>

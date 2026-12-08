@@ -323,4 +323,30 @@ final class Flz_Ibf_Logic {
 	public static function status_label_key( string $status ): string {
 		return 'status_' . $status;
 	}
+
+	/**
+	 * Notiz-Text in eindeutige, getrimmte Tags zerlegen (Kommata als Trenner).
+	 *
+	 * @return string[]
+	 */
+	public static function notiz_tags( string $raw ): array {
+		$tags = array();
+		foreach ( explode( ',', $raw ) as $tag ) {
+			$tag = self::clean_text( $tag );
+			if ( '' !== $tag && ! in_array( $tag, $tags, true ) ) {
+				$tags[] = $tag;
+			}
+		}
+		return $tags;
+	}
+
+	/**
+	 * Interne Notiz sanitizen: Text bereinigen, kommagetrennt normalisieren,
+	 * auf 500 Zeichen begrenzen.
+	 */
+	public static function sanitize_notiz( string $raw ): string {
+		$raw = mb_substr( $raw, 0, 1000 );
+		$tags = self::notiz_tags( $raw );
+		return mb_substr( implode( ', ', $tags ), 0, 500 );
+	}
 }

@@ -25,6 +25,7 @@ final class Flz_Ibf_Store {
 	const META_TOKEN          = '_flz_ibf_token';
 	const META_CREATED        = '_flz_ibf_created';
 	const META_NACHRUECK      = '_flz_ibf_nachrueck';
+	const META_NOTIZ          = '_flz_ibf_notiz';
 
 	const FELD_META_PREFIX = '_flz_ibf_feld_';
 
@@ -104,6 +105,7 @@ final class Flz_Ibf_Store {
 		update_post_meta( $id, self::META_TOKEN, wp_generate_password( 32, false ) );
 		update_post_meta( $id, self::META_CREATED, current_time( 'mysql' ) );
 		update_post_meta( $id, self::META_NACHRUECK, '' );
+		update_post_meta( $id, self::META_NOTIZ, '' );
 		return (int) $id;
 	}
 
@@ -133,7 +135,37 @@ final class Flz_Ibf_Store {
 			'token'          => (string) get_post_meta( $id, self::META_TOKEN, true ),
 			'created'        => (string) get_post_meta( $id, self::META_CREATED, true ),
 			'nachrueck'      => (string) get_post_meta( $id, self::META_NACHRUECK, true ),
+			'notiz'          => (string) get_post_meta( $id, self::META_NOTIZ, true ),
 		);
+	}
+
+	/**
+	 * Alle bisher vergebenen Notiz-Tags (eindeutig, sortiert, max. 100)
+	 * als Vorschläge für die Tag-Badges im Backend.
+	 *
+	 * @return string[]
+	 */
+	public static function distinct_notizen(): array {
+		$q = new WP_Query(
+			array(
+				'post_type'      => self::CPT_ANMELDUNG,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'meta_query'     => array(
+					array( 'key' => self::META_NOTIZ, 'compare' => '!=', 'value' => '' ),
+				),
+			)
+		);
+		$tags = array();
+		foreach ( $q->posts as $id ) {
+			foreach ( Flz_Ibf_Logic::notiz_tags( (string) get_post_meta( (int) $id, self::META_NOTIZ, true ) ) as $tag ) {
+				$tags[ mb_strtolower( $tag ) ] = $tag;
+			}
+		}
+		$tags = array_values( $tags );
+		sort( $tags, SORT_STRING | SORT_FLAG_CASE );
+		return array_slice( $tags, 0, 100 );
 	}
 
 	public static function update_anmeldung_meta( int $id, string $key, $value ): void {
@@ -245,6 +277,9 @@ final class Flz_Ibf_Store {
 		if ( ! empty( $args['status'] ) ) {
 			$meta_query[] = array( 'key' => self::META_STATUS, 'value' => (string) $args['status'] );
 		}
+		if ( ! empty( $args['notiz'] ) ) {
+			$meta_query[] = array( 'key' => self::META_NOTIZ, 'value' => (string) $args['notiz'], 'compare' => 'LIKE' );
+		}
 		// Zusatzfeld-Filter serverseitig über gespiegelte Feld-Meta.
 		if ( ! empty( $args['feld'] ) && is_array( $args['feld'] ) ) {
 			foreach ( $args['feld'] as $key => $value ) {
@@ -274,12 +309,14 @@ final class Flz_Ibf_Store {
 			$meta_query['clause_prio']   = array( 'key' => self::META_PRIORITY, 'compare' => 'EXISTS' );
 			$meta_query['clause_email']  = array( 'key' => self::META_EMAIL, 'compare' => 'EXISTS' );
 			$meta_query['clause_status'] = array( 'key' => self::META_STATUS, 'compare' => 'EXISTS' );
+			$meta_query['clause_notiz']  = array( 'key' => self::META_NOTIZ, 'compare' => 'EXISTS' );
 			$q_args['meta_query'] = $meta_query;
 			$map = array(
 				'name'     => array( 'clause_email' => $order, 'date' => 'ASC' ),
 				'email'    => array( 'clause_email' => $order, 'date' => 'ASC' ),
 				'status'   => array( 'clause_status' => $order, 'date' => 'ASC' ),
 				'priority' => array( 'clause_prio' => $order, 'date' => 'ASC' ),
+				'notiz'    => array( 'clause_notiz' => $order, 'date' => 'ASC' ),
 				'created'  => 'date',
 				'date'     => 'date',
 			);

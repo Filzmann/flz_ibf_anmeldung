@@ -109,6 +109,7 @@ final class Flz_Ibf_Admin {
 		$fortbildung = Flz_Ibf_Store::get_fortbildung( $fortbildung_id );
 		$counts      = Flz_Ibf_Store::counts( $fortbildung_id );
 		$nachruecker = Flz_Ibf_Store::get_nachrueck_vorschlaege( $fortbildung_id );
+		$notiz_tags  = Flz_Ibf_Store::distinct_notizen();
 		$auswahlmodus = ! Flz_Ibf_Logic::is_anmeldung_offen( $fortbildung['anmeldeschluss'] );
 		$csv_url      = wp_nonce_url(
 			add_query_arg(
@@ -160,9 +161,9 @@ final class Flz_Ibf_Admin {
 		$page = isset( $_REQUEST['page'] ) ? sanitize_key( (string) wp_unslash( $_REQUEST['page'] ) ) : '';
 		$is_our_page = self::PAGE === $page;
 
-		// Priorität speichern (POST auf der Listenseite).
-		if ( $is_our_page && ! empty( $_POST['flz_ibf_priority_save'] ) ) {
-			$result = self::handle_priority_save();
+		// Zeilen-Save (Priorität und/oder Notiz) auf der Listenseite.
+		if ( $is_our_page && ( ! empty( $_POST['flz_ibf_row_save'] ) || ! empty( $_POST['flz_ibf_priority_save'] ) ) ) {
+			$result = self::handle_row_save();
 			self::redirect_back( $result['code'], $result );
 			return;
 		}
@@ -261,11 +262,12 @@ final class Flz_Ibf_Admin {
 	}
 
 	/**
-	 * Priorität einer Anmeldung speichern (Wartelisten-Reihenfolge).
+	 * Zeilen-Save: Priorität (Wartelisten-Reihenfolge) und/oder interne
+	 * Notiz (Tags) einer Anmeldung speichern.
 	 *
 	 * @return array{ok: bool, code: string}
 	 */
-	public static function handle_priority_save(): array {
+	public static function handle_row_save(): array {
 		if ( ! current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
 			return array( 'ok' => false, 'code' => 'forbidden' );
 		}
@@ -273,14 +275,19 @@ final class Flz_Ibf_Admin {
 		if ( ! wp_verify_nonce( $nonce, self::NONCE_ADMIN ) ) {
 			return array( 'ok' => false, 'code' => 'bad_nonce' );
 		}
-		$raw_id   = $_POST['anmeldung'] ?? 0;
-		$id       = absint( is_array( $raw_id ) ? (int) reset( $raw_id ) : $raw_id );
-		$priority = max( 0, absint( $_POST['priority'] ?? 0 ) );
+		$raw_id    = $_POST['anmeldung'] ?? 0;
+		$id        = absint( is_array( $raw_id ) ? (int) reset( $raw_id ) : $raw_id );
 		$anmeldung = Flz_Ibf_Store::get_anmeldung( $id );
 		if ( ! $id || ! $anmeldung ) {
 			return array( 'ok' => false, 'code' => 'not_found' );
 		}
-		Flz_Ibf_Store::update_anmeldung_meta( $id, Flz_Ibf_Store::META_PRIORITY, $priority );
+		if ( array_key_exists( 'priority', $_POST ) ) {
+			Flz_Ibf_Store::update_anmeldung_meta( $id, Flz_Ibf_Store::META_PRIORITY, max( 0, absint( $_POST['priority'] ) ) );
+		}
+		if ( array_key_exists( 'notiz', $_POST ) ) {
+			$notiz = is_string( $_POST['notiz'] ) ? (string) wp_unslash( $_POST['notiz'] ) : '';
+			Flz_Ibf_Store::update_anmeldung_meta( $id, Flz_Ibf_Store::META_NOTIZ, Flz_Ibf_Logic::sanitize_notiz( $notiz ) );
+		}
 		return array( 'ok' => true, 'code' => 'ok' );
 	}
 
@@ -395,6 +402,13 @@ final class Flz_Ibf_Admin {
 				plugins_url( 'assets/css/admin.css', FLZ_IBF_ANMELDUNG_FILE ),
 				array(),
 				FLZ_IBF_ANMELDUNG_VERSION
+			);
+			wp_enqueue_script(
+				'flz-ibf-admin-list',
+				plugins_url( 'assets/js/admin-list.js', FLZ_IBF_ANMELDUNG_FILE ),
+				array(),
+				FLZ_IBF_ANMELDUNG_VERSION,
+				true
 			);
 		}
 	}

@@ -6,6 +6,12 @@ ergänzt.
 
 ## Unreleased
 
+- Feature: interne Notiz pro Anmeldung (`_flz_ibf_notiz`, Tag-fähig,
+  kommagetrennt, max. 500 Zeichen) — Eingabe in der Admin-Tabelle mit
+  Tag-Badges beim Fokus (Datalist bestehender Tags + Standard-Vorschläge
+  via admin-list.js), Row-Save zusammen mit der Priorität (ibf_verwaltung
+  + Nonce), sortier- und LIKE-filterbar, im CSV-Export und Privacy-Export
+  enthalten
 - Fix: Formular erscheint jetzt automatisch auf der Fortbildungs-
   Einzelansicht (sichtbar aktiv), auch ohne Shortcode/Block im Inhalt;
   `the_content` läuft mit Priorität 8, damit vorhandene Shortcodes/Blocks
