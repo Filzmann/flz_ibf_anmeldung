@@ -348,6 +348,59 @@ final class Flz_Ibf_Logic {
 	}
 
 	/**
+	 * Zentrale Anzeige-Labels je Status (DRY-Quelle für Admin-Templates und
+	 * List-Table; ohne WP-Umgebung Fallback auf den Slug).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function status_labels(): array {
+		$t = static function ( string $s ): string {
+			return function_exists( '__' ) ? __( $s, 'flz_ibf_anmeldung' ) : $s;
+		};
+		return array(
+			self::STATUS_ANGEMELDET => $t( 'angemeldet' ),
+			self::STATUS_BESTAETIGT => $t( 'bestätigt' ),
+			self::STATUS_WARTELISTE => $t( 'warteliste' ),
+			self::STATUS_KRANK      => $t( 'krank' ),
+			self::STATUS_ABGEMELDET => $t( 'abgemeldet' ),
+		);
+	}
+
+	/**
+	 * Anzeige-Label zu einem Status-Slug (Fallback: Slug).
+	 */
+	public static function status_label( string $status ): string {
+		$labels = self::status_labels();
+		return $labels[ $status ] ?? $status;
+	}
+
+	/**
+	 * Zentrale Map Admin-Aktion => Status (DRY-Quelle für Bulk- und Row-Aktionen).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function status_actions(): array {
+		return array(
+			'bestaetigen' => self::STATUS_BESTAETIGT,
+			'warteliste'  => self::STATUS_WARTELISTE,
+			'abmelden'    => self::STATUS_ABGEMELDET,
+			'krank'       => self::STATUS_KRANK,
+		);
+	}
+
+	/**
+	 * Zusatzfeld-Wert für Anzeige/CSV normalisieren (Checkbox bool → ja/nein).
+	 */
+	public static function feld_display_value( $value ): string {
+		if ( is_bool( $value ) ) {
+			$ja   = function_exists( '__' ) ? __( 'ja', 'flz_ibf_anmeldung' ) : 'ja';
+			$nein = function_exists( '__' ) ? __( 'nein', 'flz_ibf_anmeldung' ) : 'nein';
+			return $value ? $ja : $nein;
+		}
+		return (string) $value;
+	}
+
+	/**
 	 * Notiz-Text in eindeutige, getrimmte Tags zerlegen (Kommata als Trenner).
 	 *
 	 * @return string[]

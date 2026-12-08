@@ -80,9 +80,12 @@ final class Flz_Ibf_Mailer {
 	}
 
 	/**
-	 * E-Mail versenden (Text, UTF-8).
+	 * E-Mail versenden (Text, UTF-8). Steuerzeichen (CR/LF) werden aus dem
+	 * Betreff entfernt, damit keine Header-Injection über Titel/Templates
+	 * möglich ist.
 	 */
 	public static function send( string $to, string $subject, string $message ): bool {
+		$subject = (string) preg_replace( '/[\r\n]+/', ' ', $subject );
 		return wp_mail(
 			$to,
 			$subject,

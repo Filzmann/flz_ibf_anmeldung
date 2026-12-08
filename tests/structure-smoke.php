@@ -511,4 +511,82 @@ twp_test( 'Admin-Seite zeigt Fixieren-Aktion und Teilnehmerliste-Link sowie kran
 	$_REQUEST = array();
 } );
 
+/* --- Gutenberg: CPT rest-fähig, Block dynamisch registriert --- */
+twp_test( 'Gutenberg: ibf_fortbildung show_in_rest + editor, Anmeldung nicht rest; Block mit render_callback', function () {
+	twp_reset();
+	Flz_Ibf_Post_Types::register();
+	$fb = $GLOBALS['twp']['post_types']['ibf_fortbildung'] ?? array();
+	$an = $GLOBALS['twp']['post_types']['ibf_anmeldung'] ?? array();
+	ok( ! empty( $fb['show_in_rest'] ), 'Fortbildung ist im Block-Editor (Gutenberg) nutzbar' );
+	ok( in_array( 'editor', (array) ( $fb['supports'] ?? array() ), true ), 'Fortbildung unterstützt Editor' );
+	ok( empty( $an['show_in_rest'] ) && empty( $an['public'] ), 'Anmeldungen bleiben intern (kein REST, nicht öffentlich)' );
+
+	Flz_Ibf_Frontend::register_block();
+	$block = $GLOBALS['twp']['block_types']['flz-ibf/anmeldung'] ?? null;
+	ok( is_array( $block ), 'Block flz-ibf/anmeldung registriert' );
+	ok( isset( $block['render_callback'] ) && is_callable( $block['render_callback'] ), 'Block hat render_callback (dynamisch, servergerendert)' );
+	ok( isset( $block['attributes']['fortbildungId'] ), 'Block-Attribut fortbildungId vorhanden' );
+
+	// Block rendert Formular serverseitig (auch ohne Shortcode im Inhalt)
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'Block-FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	$html = Flz_Ibf_Frontend::render_block( array( 'fortbildungId' => $id ) );
+	ok( false !== strpos( $html, 'flz-ibf-form' ), 'Block rendert Formular für fortbildungId' );
+	$html2 = Flz_Ibf_Frontend::render_shortcode( array( 'id' => $id ) );
+	ok( false !== strpos( $html2, 'flz-ibf-form' ), 'Shortcode rendert Formular für id' );
+	$html3 = Flz_Ibf_Frontend::render_block( array( 'fortbildungId' => 0 ) );
+	ok( '' === $html3 || false !== strpos( $html3, 'flz-ibf' ), 'Block ohne ID außerhalb Fortbildungsseite leer/Notice' );
+} );
+
+/* --- Sicherheit: XSS in Name/E-Mail/Notiz, CRLF im Mail-Betreff --- */
+twp_test( 'Sicherheit: XSS-Felder werden sanitized/escaped, CRLF-E-Mail abgelehnt, Mail-Betreff ohne Steuerzeichen', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => "FB\nBcc: evil@x.test" ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+
+	// XSS im Namen: wird serverseitig entfernt, nicht gespeichert
+	$r = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => '<script>alert(1)</script>Anna', 'email' => 'xss@x.de', 'felder' => array() ) );
+	ok( $r['ok'], 'Submit mit HTML-Name ok' );
+	$an = Flz_Ibf_Store::get_anmeldung( $r['id'] );
+	ok( false === strpos( $an['name'], '<script>' ), 'Name ohne Tags gespeichert' );
+	ok( false !== strpos( $an['name'], 'Anna' ), 'Name-Text bleibt erhalten' );
+
+	// CRLF-Header-Injection über E-Mail: ungültig
+	$r2 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => "b@x.de\r\nBcc: evil@x.test", 'felder' => array() ) );
+	ok( ! $r2['ok'] && 'invalid' === $r2['code'], 'E-Mail mit CRLF wird abgelehnt' );
+
+	// Titel wird beim Laden sanitized (keine Steuerzeichen mehr im Titel)
+	$fb_clean = Flz_Ibf_Store::get_fortbildung( $fb );
+	ok( false === strpos( $fb_clean['title'], "\n" ) && false === strpos( $fb_clean['title'], '<' ), 'Fortbildungs-Titel sanitized geladen' );
+	// Mail-Betreff enthält keine Steuerzeichen (Header-Injection verhindert)
+	$GLOBALS['twp']['mails'] = array();
+	Flz_Ibf_Service::set_status( $r['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	$mail = $GLOBALS['twp']['mails'][0];
+	ok( false === strpos( $mail['subject'], "\n" ) && false === strpos( $mail['subject'], "\r" ), 'Mail-Betreff ohne CR/LF' );
+
+	// Admin-Liste escaped den Namen
+	$_GET['fortbildung'] = (string) $fb;
+	$_REQUEST['fortbildung'] = (string) $fb;
+	ob_start();
+	Flz_Ibf_Admin::render_page();
+	$html = (string) ob_get_clean();
+	ok( false === strpos( $html, '<script>alert(1)</script>' ), 'kein raw Script-Tag in Admin-Ausgabe' );
+
+	// Notiz mit HTML wird sanitized
+	$_POST = array(
+		'page' => Flz_Ibf_Admin::PAGE, 'fortbildung' => (string) $fb,
+		'flz_ibf_row_save' => '1', 'anmeldung' => (string) $r['id'],
+		'notiz' => '<script>alert(2)</script>, krank',
+		'_wpnonce' => wp_create_nonce( Flz_Ibf_Admin::NONCE_ADMIN ),
+	);
+	Flz_Ibf_Admin::handle_row_save();
+	$an2 = Flz_Ibf_Store::get_anmeldung( $r['id'] );
+	ok( false === strpos( $an2['notiz'], '<script>' ), 'Notiz ohne Tags gespeichert' );
+	ok( false !== strpos( $an2['notiz'], 'krank' ), 'Notiz-Tag erhalten' );
+	$_GET = array();
+	$_POST = array();
+	$_REQUEST = array();
+} );
+
 echo "structure-smoke: OK\n";

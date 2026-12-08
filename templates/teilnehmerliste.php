@@ -59,15 +59,7 @@ $datum_anzeige = $fortbildung['datum'] . ( '' !== $fortbildung['uhrzeit'] ? ', '
 					<td><?php echo esc_html( (string) ( $i + 1 ) ); ?></td>
 					<td><?php echo esc_html( $an['name'] ); ?></td>
 					<?php foreach ( $fortbildung['felder'] as $feld ) : ?>
-						<td>
-							<?php
-							$value = $an['felder'][ $feld['key'] ] ?? '';
-							if ( is_bool( $value ) ) {
-								$value = $value ? __( 'ja', 'flz_ibf_anmeldung' ) : __( 'nein', 'flz_ibf_anmeldung' );
-							}
-							echo esc_html( (string) $value );
-							?>
-						</td>
+						<td><?php echo esc_html( Flz_Ibf_Logic::feld_display_value( $an['felder'][ $feld['key'] ] ?? '' ) ); ?></td>
 					<?php endforeach; ?>
 					<td class="sig" aria-label="<?php esc_attr_e( 'Unterschrift', 'flz_ibf_anmeldung' ); ?>"></td>
 				</tr>

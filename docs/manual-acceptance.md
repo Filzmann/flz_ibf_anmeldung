@@ -47,6 +47,26 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
   Person ergibt `nachruecker_vorgeschlagen` (älteste Warteliste markiert,
   Status bleibt `warteliste`), Counts und CSV-Export (BOM, Semikolon,
   Zusatzfeld-Spalte, kein Token im Export) korrekt.
+- Gutenberg/Divi: `ibf_fortbildung` ist jetzt `show_in_rest=true` mit
+  Editor-Support (Block-Editor nutzbar); `ibf_anmeldung` bleibt intern
+  (`show_in_rest=false`, nicht öffentlich). DDEV: `do_shortcode('[ibf_anmeldung
+  id=42468]')` und `do_blocks('<!-- wp:flz-ibf/anmeldung {"fortbildungId":42468}
+  /-->')` rendern serverseitig je 1419 Zeichen Formular; Block
+  `flz-ibf/anmeldung` ist in der Registry mit `render_callback` und
+  Editor-Script registriert. Divi (Premium, nicht lokal installiert —
+  manueller Check offen): Shortcode `[ibf_anmeldung]` im Divi-Code-/Textmodul
+  bzw. Block im Divi-Blockmodul; Auto-Anhängen an `the_content` (Priorität 8)
+  kollidiert nicht mit Divi, da `do_shortcode`/`do_blocks` auf `the_content`
+  laufen und die Duplikat-Prüfung (has_shortcode/has_block) greift.
+- DRY: zentrale Helfer `Flz_Ibf_Logic::status_labels()/status_label()/
+  status_actions()/feld_display_value()` ersetzen die verteilten Label- und
+  Bool-Mappings in Admin-Templates, List-Table, CSV und Druckansicht.
+- Sicherheit: Fortbildungs-Titel wird beim Laden sanitized (`clean_text`),
+  Mail-Betreff wird in `Mailer::send()` von CR/LF befreit (Header-Injection);
+  Tests: XSS-Name wird nicht gespeichert und in Admin-Ausgabe escaped,
+  CRLF-E-Mail wird als ungültig abgelehnt, Notiz-HTML wird sanitized. Kein
+  raw SQL (nur WP_Query-Meta), Tokens per `hash_equals`, alle Schreibzugriffe
+  mit Cap+Nonce, Frontend mit Nonce+Honeypot+IP-Throttle.
 - Mail-Templates: Einstellungen speichern Betreff+Text pro Mailtyp
   (eingang, zusage, warteliste, platz_frei, fixiert, erinnerung) mit
   Platzhaltern (`{name} {email} {fortbildung} {datum} {uhrzeit} {ort}

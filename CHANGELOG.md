@@ -6,6 +6,19 @@ ergänzt.
 
 ## Unreleased
 
+- Fix: `ibf_fortbildung` jetzt mit `show_in_rest=true` + Editor-Support —
+  Fortbildungen sind im Block-Editor (Gutenberg) bearbeitbar. Shortcode
+  `[ibf_anmeldung]` und dynamischer Block `flz-ibf/anmeldung`
+  (render_callback, Editor-Script) rendern serverseitig über
+  `do_shortcode`/`do_blocks` und damit auch in Divi (Code-/Blockmodul).
+  `ibf_anmeldung` bleibt intern (kein REST, nicht öffentlich).
+- Refactor (DRY): zentrale Helfer `Flz_Ibf_Logic::status_labels()`,
+  `status_label()`, `status_actions()` und `feld_display_value()` —
+  ersetzen die bisherigen verteilten Label-/Aktions-/Bool-Mappings in
+  Admin-Templates, List-Table, CSV-Export und Druckansicht.
+- Fix (Security): Fortbildungs-Titel wird beim Laden sanitized; Mail-Betreff
+  wird vor dem Versand von CR/LF befreit (Header-Injection). XSS-/CRLF-
+  Negativtests in den Smoke-Tests.
 - Feature: konfigurierbare Mail-Templates für alle Mailtypen (eingang,
   zusage, warteliste, platz_frei, fixiert, erinnerung) — Betreff und Text
   je Typ auf der Einstellungsseite (ibf_verwaltung + Nonce), leer = Default;

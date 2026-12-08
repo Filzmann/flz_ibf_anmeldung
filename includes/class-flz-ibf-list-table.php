@@ -126,7 +126,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 	public function column_name( $item ): string {
 		$actions = array();
 		$base    = admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG . '&page=' . Flz_Ibf_Admin::PAGE . '&fortbildung=' . $this->fortbildung_id );
-		foreach ( array( 'bestaetigen', 'warteliste', 'abmelden', 'krank' ) as $aktion ) {
+		foreach ( array_keys( Flz_Ibf_Logic::status_actions() ) as $aktion ) {
 			$url = wp_nonce_url(
 				add_query_arg(
 					array(
@@ -162,15 +162,11 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 	}
 
 	public function column_status( $item ): string {
-		$labels = array(
-			'angemeldet' => __( 'angemeldet', 'flz_ibf_anmeldung' ),
-			'bestaetigt' => __( 'bestätigt', 'flz_ibf_anmeldung' ),
-			'warteliste' => __( 'warteliste', 'flz_ibf_anmeldung' ),
-			'krank'      => __( 'krank', 'flz_ibf_anmeldung' ),
-			'abgemeldet' => __( 'abgemeldet', 'flz_ibf_anmeldung' ),
+		return sprintf(
+			'<span class="flz-ibf-status flz-ibf-status-%s">%s</span>',
+			esc_attr( $item['status'] ),
+			esc_html( Flz_Ibf_Logic::status_label( (string) $item['status'] ) )
 		);
-		$label = $labels[ $item['status'] ] ?? $item['status'];
-		return sprintf( '<span class="flz-ibf-status flz-ibf-status-%s">%s</span>', esc_attr( $item['status'] ), esc_html( $label ) );
 	}
 
 	public function column_priority( $item ): string {
@@ -207,12 +203,8 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 
 	public function column_default( $item, $column_name ): string {
 		if ( 0 === strpos( $column_name, 'feld_' ) ) {
-			$key   = substr( $column_name, 5 );
-			$value = $item['felder'][ $key ] ?? '';
-			if ( is_bool( $value ) ) {
-				$value = $value ? __( 'ja', 'flz_ibf_anmeldung' ) : __( 'nein', 'flz_ibf_anmeldung' );
-			}
-			return esc_html( (string) $value );
+			$key = substr( $column_name, 5 );
+			return esc_html( Flz_Ibf_Logic::feld_display_value( $item['felder'][ $key ] ?? '' ) );
 		}
 		return isset( $item[ $column_name ] ) ? esc_html( (string) $item[ $column_name ] ) : '';
 	}
@@ -234,7 +226,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 				'<a href="%s"%s>%s <span class="count">(%d)</span></a>',
 				esc_url( add_query_arg( 'status', $status, $base ) ),
 				$current === $status ? ' class="current"' : '',
-				esc_html( $status ),
+				esc_html( Flz_Ibf_Logic::status_label( (string) $status ) ),
 				$count
 			);
 		}

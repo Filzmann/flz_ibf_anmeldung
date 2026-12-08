@@ -196,7 +196,7 @@ final class Flz_Ibf_Admin {
 			if ( '-1' === $action || '' === $action ) {
 				$action = isset( $_POST['action2'] ) ? (string) $_POST['action2'] : '';
 			}
-			if ( in_array( $action, array( 'bestaetigen', 'warteliste', 'abmelden', 'krank' ), true ) ) {
+			if ( in_array( $action, array_keys( Flz_Ibf_Logic::status_actions() ), true ) ) {
 				$result = self::handle_bulk_action();
 				self::redirect_back( $result['code'], $result );
 				return;
@@ -228,12 +228,7 @@ final class Flz_Ibf_Admin {
 		if ( '-1' === $action || '' === $action ) {
 			$action = isset( $_POST['action2'] ) ? (string) $_POST['action2'] : '';
 		}
-		$map = array(
-			'bestaetigen' => Flz_Ibf_Logic::STATUS_BESTAETIGT,
-			'warteliste'  => Flz_Ibf_Logic::STATUS_WARTELISTE,
-			'abmelden'    => Flz_Ibf_Logic::STATUS_ABGEMELDET,
-			'krank'       => Flz_Ibf_Logic::STATUS_KRANK,
-		);
+		$map = Flz_Ibf_Logic::status_actions();
 		if ( ! isset( $map[ $action ] ) ) {
 			return array( 'ok' => false, 'code' => 'invalid_action', 'changed' => 0, 'rejected' => 0 );
 		}
@@ -289,12 +284,8 @@ final class Flz_Ibf_Admin {
 			$hinweis = isset( $_GET['flz_ibf_hinweis'] ) ? Flz_Ibf_Logic::clean_text( (string) wp_unslash( $_GET['flz_ibf_hinweis'] ) ) : '';
 			return Flz_Ibf_Service::set_krank( $id, $hinweis );
 		}
-		$map = array(
-			'bestaetigen' => Flz_Ibf_Logic::STATUS_BESTAETIGT,
-			'warteliste'  => Flz_Ibf_Logic::STATUS_WARTELISTE,
-			'abmelden'    => Flz_Ibf_Logic::STATUS_ABGEMELDET,
-		);
-		if ( ! $id || ! isset( $map[ $aktion ] ) ) {
+		$map = Flz_Ibf_Logic::status_actions();
+		if ( ! $id || ! isset( $map[ $aktion ] ) || 'krank' === $aktion ) {
 			return array( 'ok' => false, 'code' => 'invalid_action' );
 		}
 		return Flz_Ibf_Service::set_status( $id, $map[ $aktion ] );

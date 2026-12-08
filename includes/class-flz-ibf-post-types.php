@@ -28,7 +28,8 @@ final class Flz_Ibf_Post_Types {
 				'public'              => true,
 				'show_ui'             => true,
 				'show_in_menu'        => true,
-				'show_in_rest'        => false,
+				// show_in_rest: Block-Editor (Gutenberg) für Fortbildungen nutzbar.
+				'show_in_rest'        => true,
 				'menu_icon'           => 'dashicons-welcome-learn-more',
 				'supports'            => array( 'title', 'editor' ),
 				'has_archive'         => true,

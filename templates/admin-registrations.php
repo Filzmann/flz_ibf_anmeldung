@@ -17,13 +17,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$status_labels = array(
-	'angemeldet' => __( 'angemeldet', 'flz_ibf_anmeldung' ),
-	'bestaetigt' => __( 'bestätigt', 'flz_ibf_anmeldung' ),
-	'warteliste' => __( 'warteliste', 'flz_ibf_anmeldung' ),
-	'krank'      => __( 'krank', 'flz_ibf_anmeldung' ),
-	'abgemeldet' => __( 'abgemeldet', 'flz_ibf_anmeldung' ),
-);
+$status_labels = Flz_Ibf_Logic::status_labels();
 ?>
 <div class="wrap flz-ibf-wrap">
 	<h1><?php echo esc_html( sprintf( __( 'Anmeldungen: %s', 'flz_ibf_anmeldung' ), $fortbildung['title'] ) ); ?></h1>

@@ -37,11 +37,7 @@ final class Flz_Ibf_Csv {
 				$an['created'],
 			);
 			foreach ( $fortbildung['felder'] as $feld ) {
-				$value = $an['felder'][ $feld['key'] ] ?? '';
-				if ( is_bool( $value ) ) {
-					$value = $value ? 'ja' : 'nein';
-				}
-				$row[] = (string) $value;
+				$row[] = Flz_Ibf_Logic::feld_display_value( $an['felder'][ $feld['key'] ] ?? '' );
 			}
 			$rows[] = $row;
 		}

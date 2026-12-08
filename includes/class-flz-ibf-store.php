@@ -51,7 +51,8 @@ final class Flz_Ibf_Store {
 		$kap = (int) get_post_meta( $post_id, self::FMETA_KAPAZITAET, true );
 		return array(
 			'id'              => $post_id,
-			'title'           => $post->post_title,
+			// Titel sanitizen (Tags/Steuerzeichen raus) — schützt Mail-Betreff und Admin-Ausgabe.
+			'title'           => Flz_Ibf_Logic::clean_text( (string) $post->post_title ),
 			'datum'           => Flz_Ibf_Logic::normalize_date( (string) get_post_meta( $post_id, self::FMETA_DATUM, true ) ),
 			'uhrzeit'         => Flz_Ibf_Logic::clean_text( (string) get_post_meta( $post_id, self::FMETA_UHRZEIT, true ) ),
 			'ort'             => Flz_Ibf_Logic::clean_text( (string) get_post_meta( $post_id, self::FMETA_ORT, true ) ),

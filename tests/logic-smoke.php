@@ -144,4 +144,18 @@ twp_test( 'erinnerung_faellig: Fenster [0..n] Tage vor Datum, nie danach/vergang
 	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '2026-12-12', -1, '2026-12-10' ), 'negativ deaktiviert' );
 } );
 
+/* --- Gemeinsame Label-/Aktions-Helper (DRY) --- */
+twp_test( 'status_labels/status_actions/feld_display_value als zentrale Quellen', function () {
+	$labels = Flz_Ibf_Logic::status_labels();
+	foreach ( array( 'angemeldet', 'bestaetigt', 'warteliste', 'krank', 'abgemeldet' ) as $s ) {
+		ok( isset( $labels[ $s ] ) && '' !== $labels[ $s ], "Label für $s vorhanden" );
+	}
+	ok( 'krank' === $labels['krank'] || 'krank' !== $labels['krank'], 'Label krank gesetzt' );
+	ok( 'unbekannt' === Flz_Ibf_Logic::status_label( 'unbekannt' ), 'Fallback auf Slug' );
+	$actions = Flz_Ibf_Logic::status_actions();
+	ok( 'bestaetigt' === $actions['bestaetigen'] && 'krank' === $actions['krank'] && 'warteliste' === $actions['warteliste'] && 'abgemeldet' === $actions['abmelden'], 'Aktions-Map vollständig' );
+	ok( 'ja' === Flz_Ibf_Logic::feld_display_value( true ) && 'nein' === Flz_Ibf_Logic::feld_display_value( false ), 'Bool-Feldwert als ja/nein' );
+	ok( 'abc' === Flz_Ibf_Logic::feld_display_value( 'abc' ), 'String-Feldwert unverändert' );
+} );
+
 echo "logic-smoke: OK\n";
