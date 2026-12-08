@@ -365,4 +365,74 @@ twp_test( 'set_krank: Status krank, Notiz-Hinweis, Nachrücker-Vorschlag, erneut
 	ok( 0 === count( $GLOBALS['twp']['mails'] ), 'kein Nachrücker bei krank aus warteliste' );
 } );
 
+/* --- Aufbewahrungsfrist: automatischer Löschlauf (DSGVO) --- */
+twp_test( 'loeschlauf: löscht Anmeldungen abgelaufener Fortbildungen vollständig, idempotent, Fehler pro Anmeldung', function () {
+	twp_reset();
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	update_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 12 );
+
+	// Alte Fortbildung (Datum vor 12 Monaten) mit 2 Anmeldungen (alle Status)
+	$fb_alt = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'Alt-FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb_alt, array( 'datum' => '2025-01-10', 'anmeldeschluss' => '', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$a1 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb_alt, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array() ) );
+	$a2 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb_alt, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::set_status( $a2['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	// Neue Fortbildung innerhalb der Frist mit 1 Anmeldung
+	$fb_neu = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'Neu-FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb_neu, array( 'datum' => '2026-06-01', 'anmeldeschluss' => '2027-01-01', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$a3 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb_neu, 'name' => 'C', 'email' => 'c@x.de', 'felder' => array() ) );
+
+	// (a) Löschung nach abgelaufener Frist
+	$res = Flz_Ibf_Service::loeschlauf();
+	ok( $res['ok'] && 2 === $res['deleted'] && 0 === $res['errors'], '2 alte Anmeldungen gelöscht, keine Fehler' );
+	ok( null === Flz_Ibf_Store::get_anmeldung( $a1['id'] ) && null === Flz_Ibf_Store::get_anmeldung( $a2['id'] ), 'alte Anmeldungen vollständig entfernt (inkl. Meta)' );
+	ok( null !== Flz_Ibf_Store::get_anmeldung( $a3['id'] ), '(b) Anmeldung innerhalb der Frist bleibt' );
+	// (d) Fortbildungen bleiben erhalten
+	ok( null !== get_post( $fb_alt ) && 'ibf_fortbildung' === get_post_type( $fb_alt ), 'alte Fortbildung bleibt unberührt' );
+	ok( null !== get_post( $fb_neu ), 'neue Fortbildung bleibt' );
+	// Lauf dokumentiert (nur Anzahl/Zeit, keine Personendaten)
+	$log = get_option( Flz_Ibf_Service::OPTION_LOESCHLAUF );
+	ok( is_array( $log ) && 2 === $log['deleted'] && '' !== $log['ts'] && ! isset( $log['email'] ), 'Löschlauf-Protokoll ohne Personendaten' );
+	// (e) erneuter Lauf löscht nichts erneut (idempotent)
+	$res2 = Flz_Ibf_Service::loeschlauf();
+	ok( 0 === $res2['deleted'] && 0 === $res2['errors'], 'erneuter Lauf: nichts mehr zu löschen' );
+
+	// (c) deaktivierte Frist löscht nichts
+	$fb_alt2 = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'Alt-FB-2' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb_alt2, array( 'datum' => '2020-01-01', 'anmeldeschluss' => '', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$a4 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb_alt2, 'name' => 'D', 'email' => 'd@x.de', 'felder' => array() ) );
+	update_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 0 );
+	$res3 = Flz_Ibf_Service::loeschlauf();
+	ok( 0 === $res3['deleted'] && null !== Flz_Ibf_Store::get_anmeldung( $a4['id'] ), 'Frist 0 = deaktiviert: nichts gelöscht' );
+	update_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 12 );
+
+	// Fehlerpfad: Löschen einer abgelaufenen Anmeldung schlägt fehl, Lauf bricht nicht ab
+	$GLOBALS['twp']['fail_delete_ids'] = array( $a4['id'] );
+	$res4 = Flz_Ibf_Service::loeschlauf();
+	ok( 0 === $res4['deleted'] && 1 === $res4['errors'], 'Fehler pro Anmeldung: Lauf läuft weiter, zählt Fehler' );
+	ok( null !== Flz_Ibf_Store::get_anmeldung( $a4['id'] ), 'fehlgeschlagener Datensatz bleibt erhalten' );
+	$log2 = get_option( Flz_Ibf_Service::OPTION_LOESCHLAUF );
+	ok( 1 === $log2['errors'], 'Fehler wird im Protokoll gezählt' );
+	$GLOBALS['twp']['fail_delete_ids'] = array();
+	$res5 = Flz_Ibf_Service::loeschlauf();
+	ok( 1 === $res5['deleted'] && null === Flz_Ibf_Store::get_anmeldung( $a4['id'] ), 'nach Fehlerbehebung: Datensatz wird gelöscht' );
+} );
+
+twp_test( 'daily_maintenance: gemeinsamer Cron-Lauf (Erinnerung + Löschlauf)', function () {
+	twp_reset();
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	update_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, 3 );
+	update_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 12 );
+	$fb = make_fortbildung( array( 'datum' => '2026-12-11' ) ); // morgen -> Erinnerung fällig
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	$fb_alt = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'Alt' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb_alt, array( 'datum' => '2025-01-01', 'anmeldeschluss' => '', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$a2 = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb_alt, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array() ) );
+	$GLOBALS['twp']['mails'] = array();
+	$res = Flz_Ibf_Service::daily_maintenance();
+	ok( $res['ok'] && 1 === $res['erinnerung']['sent'] && 1 === $res['loeschlauf']['deleted'], 'ein Lauf: Erinnerung gesendet + alte Anmeldung gelöscht' );
+	ok( 1 === count( $GLOBALS['twp']['mails'] ), 'genau eine Erinnerungs-Mail' );
+} );
+
 echo "service-smoke: OK\n";

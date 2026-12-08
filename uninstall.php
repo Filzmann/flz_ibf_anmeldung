@@ -14,6 +14,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) || ! defined( 'ABSPATH' ) ) {
 delete_option( 'flz_ibf_absender_name' );
 delete_option( 'flz_ibf_absender_email' );
 delete_option( 'flz_ibf_erinnerung_tage' );
+delete_option( 'flz_ibf_aufbewahrung_monate' );
+delete_option( 'flz_ibf_loeschlauf' );
 
 // Mail-Templates (Betreff + Text je Mailtyp).
 $mail_types = array( 'eingang', 'zusage', 'warteliste', 'platz_frei', 'fixiert', 'erinnerung' );

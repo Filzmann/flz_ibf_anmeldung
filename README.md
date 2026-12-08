@@ -1,4 +1,4 @@
-# FLZ IBF-Anmeldung
+# IBF-Anmeldung
 
 WordPress-Plugin zur Verwaltung innerbetrieblicher Fortbildungen (IBF) mit
 öffentlicher Anmeldung ohne Login-Pflicht, Warteliste, Auswahlmodus nach dem

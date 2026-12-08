@@ -11,6 +11,7 @@
  * @var string $csv_url
  * @var string $liste_url
  * @var string $fixieren_url
+ * @var array  $loeschlauf  Protokoll letzter Löschlauf (ts, deleted, errors)
  *
  * @package flz_ibf_anmeldung
  */
@@ -54,6 +55,22 @@ $status_labels = Flz_Ibf_Logic::status_labels();
 		<div class="notice notice-success inline">
 			<p><?php echo esc_html( sprintf( __( 'Teilnehmerliste fixiert am %s.', 'flz_ibf_anmeldung' ), $fortbildung['fixiert'] ) ); ?></p>
 		</div>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $loeschlauf['ts'] ) ) : ?>
+		<p class="flz-ibf-loeschlauf">
+			<?php
+			echo esc_html(
+				sprintf(
+					/* translators: 1: Zeitstempel, 2: Anzahl gelöschter Anmeldungen, 3: Anzahl Fehler. */
+					__( 'Letzter Löschlauf (Aufbewahrungsfrist): %1$s — gelöschte Anmeldungen: %2$d, Fehler: %3$d.', 'flz_ibf_anmeldung' ),
+					(string) $loeschlauf['ts'],
+					(int) ( $loeschlauf['deleted'] ?? 0 ),
+					(int) ( $loeschlauf['errors'] ?? 0 )
+				)
+			);
+			?>
+		</p>
 	<?php endif; ?>
 
 	<p>

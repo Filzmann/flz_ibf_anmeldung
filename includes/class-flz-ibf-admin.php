@@ -143,6 +143,11 @@ final class Flz_Ibf_Admin {
 			),
 			self::NONCE_ADMIN
 		);
+		// Protokoll des letzten Löschlaufs (nur Zeit + Anzahlen, keine Personendaten).
+		$loeschlauf = get_option( Flz_Ibf_Service::OPTION_LOESCHLAUF, array() );
+		if ( ! is_array( $loeschlauf ) ) {
+			$loeschlauf = array();
+		}
 		include FLZ_IBF_ANMELDUNG_DIR . 'templates/admin-registrations.php';
 	}
 

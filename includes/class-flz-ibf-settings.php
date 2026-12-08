@@ -65,6 +65,10 @@ final class Flz_Ibf_Settings {
 		$tage     = max( 0, min( 30, $tage ) );
 		update_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, $tage );
 
+		// Aufbewahrungsfrist in Monaten (0 = deaktiviert, max. 120, Default 12).
+		$monate_raw = isset( $_POST[ Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ] ) : '';
+		update_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, self::sanitize_monate( $monate_raw ) );
+
 		// Mail-Templates (Betreff + Text je Mailtyp; leer = Default).
 		foreach ( Flz_Ibf_Mailer::mail_types() as $key ) {
 			$subj = isset( $_POST[ Flz_Ibf_Mailer::option_subject( $key ) ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Mailer::option_subject( $key ) ] ) : '';
@@ -114,6 +118,15 @@ final class Flz_Ibf_Settings {
 				'default'           => 3,
 			)
 		);
+		register_setting(
+			'flz_ibf_settings',
+			Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE,
+			array(
+				'type'              => 'integer',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_monate' ),
+				'default'           => 12,
+			)
+		);
 		foreach ( Flz_Ibf_Mailer::mail_types() as $key ) {
 			register_setting(
 				'flz_ibf_settings',
@@ -138,6 +151,13 @@ final class Flz_Ibf_Settings {
 
 	public static function sanitize_tage( $value ): int {
 		return max( 0, min( 30, (int) $value ) );
+	}
+
+	/**
+	 * Aufbewahrungsfrist in Monaten: Ganzzahl 0..120 (0 = deaktiviert).
+	 */
+	public static function sanitize_monate( $value ): int {
+		return max( 0, min( 120, (int) $value ) );
 	}
 
 	/**
@@ -208,6 +228,7 @@ final class Flz_Ibf_Settings {
 		$sender_name      = (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, '' );
 		$sender_email     = (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL, '' );
 		$erinnerung_tage  = (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, 3 );
+		$aufbewahrung_monate = (int) get_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 12 );
 		$form_action      = add_query_arg(
 			array(
 				'post_type' => Flz_Ibf_Store::CPT_FORTBILDUNG,

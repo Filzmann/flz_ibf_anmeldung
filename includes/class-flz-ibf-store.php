@@ -215,6 +215,15 @@ final class Flz_Ibf_Store {
 	}
 
 	/**
+	 * Anmeldung vollständig und irreversibel löschen (DSGVO-Löschung inkl.
+	 * Post-Meta, nicht nur Papierkorb).
+	 */
+	public static function delete_anmeldung( int $id ): bool {
+		$result = wp_delete_post( $id, true );
+		return ! is_wp_error( $result ) && false !== $result && null !== $result;
+	}
+
+	/**
 	 * Alle Anmeldungen einer Fortbildung (älteste zuerst).
 	 *
 	 * @return array[]

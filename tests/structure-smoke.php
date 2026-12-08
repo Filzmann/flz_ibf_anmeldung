@@ -589,4 +589,61 @@ twp_test( 'Sicherheit: XSS-Felder werden sanitized/escaped, CRLF-E-Mail abgelehn
 	$_REQUEST = array();
 } );
 
+/* --- Aufgabe 1: Aufbewahrungsfrist in den Einstellungen --- */
+twp_test( 'Einstellungen: Aufbewahrungsfrist (0..120, Default 12) speichern + Cron-Hook deckt Wartung ab', function () {
+	twp_reset();
+	// Default 12
+	ok( 12 === (int) get_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE, 12 ), 'Default 12' );
+	$_POST = array(
+		'flz_ibf_settings_save' => '1',
+		'_wpnonce_save' => wp_create_nonce( 'flz_ibf_settings_save' ),
+		Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE => '24',
+	);
+	$r = Flz_Ibf_Settings::handle_save_request();
+	ok( $r['ok'] && 24 === (int) get_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ), '24 Monate gespeichert' );
+	$_POST[ Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ] = '999';
+	Flz_Ibf_Settings::handle_save_request();
+	ok( 120 === (int) get_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ), 'auf 120 begrenzt' );
+	$_POST[ Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ] = '-4';
+	Flz_Ibf_Settings::handle_save_request();
+	ok( 0 === (int) get_option( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ), '0 = deaktiviert erlaubt, nicht negativ' );
+	$_POST = array();
+	// Cron: ein gemeinsamer täglicher Hook (Wartung), kein zweiter Hook
+	twp_reset();
+	Flz_Ibf_Cron::register();
+	$cbs = $GLOBALS['twp']['hooks'][ Flz_Ibf_Cron::HOOK ] ?? array();
+	ok( 1 === count( $cbs ), 'genau ein Cron-Hook registriert' );
+	ok( is_array( $cbs[0] ) && 'Flz_Ibf_Service' === $cbs[0][0] && 'daily_maintenance' === $cbs[0][1], 'Hook ruft den gemeinsamen Wartungslauf' );
+} );
+
+/* --- Aufgabe 1: Löschlauf im Admin sichtbar (nur Anzahl/Zeit) --- */
+twp_test( 'Admin-Seite zeigt letzten Löschlauf (Zeitstempel + Anzahl, keine Personendaten)', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	update_option( Flz_Ibf_Service::OPTION_LOESCHLAUF, array( 'ts' => '2026-12-10 03:00:00', 'deleted' => 7, 'errors' => 0 ) );
+	$_GET['fortbildung'] = (string) $id;
+	$_REQUEST['fortbildung'] = (string) $id;
+	ob_start();
+	Flz_Ibf_Admin::render_page();
+	$html = (string) ob_get_clean();
+	ok( false !== strpos( $html, 'Löschlauf' ), 'Löschlauf-Hinweis sichtbar' );
+	ok( false !== strpos( $html, '2026-12-10 03:00:00' ) && false !== strpos( $html, '7' ), 'Zeitstempel + Anzahl angezeigt' );
+	$_GET = array();
+	$_REQUEST = array();
+} );
+
+/* --- Aufgabe 2: Plugin-Header ohne Fremdbezüge --- */
+twp_test( 'Plugin-Header: Name IBF-Anmeldung, Author ambulante dienste e.V., keine Fremd-URIs/-Organisationen', function () use ( $root ) {
+	$main = file_get_contents( $root . '/flz_ibf_anmeldung.php' );
+	ok( false !== strpos( $main, 'Plugin Name: IBF-Anmeldung' ), 'Plugin Name IBF-Anmeldung' );
+	ok( false !== strpos( $main, 'Author: ambulante dienste e.V.' ), 'Author ambulante dienste e.V.' );
+	ok( false === strpos( $main, 'Tagore' ) && false === strpos( $main, 'Filzmann' ), 'keine Fremdbezüge im Header' );
+	ok( false === strpos( $main, 'Plugin URI:' ), 'keine Plugin-URI mit Projektbezug' );
+	ok( false !== strpos( $main, 'Text Domain: flz_ibf_anmeldung' ), 'Textdomain/Slug unverändert' );
+	$readme = (string) @file_get_contents( $root . '/README.md' );
+	ok( false === strpos( $readme, 'Tagore' ) && false === strpos( $readme, 'Filzmann' ), 'README ohne Fremdbezüge' );
+} );
+
 echo "structure-smoke: OK\n";

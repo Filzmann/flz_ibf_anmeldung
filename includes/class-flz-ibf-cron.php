@@ -15,10 +15,11 @@ final class Flz_Ibf_Cron {
 	const HOOK = 'flz_ibf_erinnerung_cron';
 
 	/**
-	 * Hook registrieren (läuft bei plugins_loaded).
+	 * Hook registrieren (läuft bei plugins_loaded): ein gemeinsamer
+	 * täglicher Wartungslauf (Erinnerungs-Mail + Löschlauf Aufbewahrung).
 	 */
 	public static function register(): void {
-		add_action( self::HOOK, array( 'Flz_Ibf_Service', 'erinnerung_cron' ) );
+		add_action( self::HOOK, array( 'Flz_Ibf_Service', 'daily_maintenance' ) );
 	}
 
 	/**

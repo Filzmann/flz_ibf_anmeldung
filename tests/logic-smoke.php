@@ -158,4 +158,19 @@ twp_test( 'status_labels/status_actions/feld_display_value als zentrale Quellen'
 	ok( 'abc' === Flz_Ibf_Logic::feld_display_value( 'abc' ), 'String-Feldwert unverändert' );
 } );
 
+/* --- Aufbewahrungsfrist: abgelaufen ab Fortbildungstermin --- */
+twp_test( 'aufbewahrung_abgelaufen: Frist ab Veranstaltungsdatum, nicht Anmeldedatum', function () {
+	$heute = '2026-12-10';
+	// 12 Monate Frist: Stichtag 2025-12-10; älter = abgelaufen
+	ok( Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2025-12-09', 12, $heute ), 'älter als 12 Monate: abgelaufen' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2025-12-10', 12, $heute ), 'genau 12 Monate: noch nicht abgelaufen' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2026-06-01', 12, $heute ), 'innerhalb der Frist: nicht abgelaufen' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2026-12-10', 12, $heute ), 'heute: nicht abgelaufen' );
+	ok( Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2026-11-09', 1, $heute ), '1 Monat Frist: 2026-11-09 abgelaufen' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2026-11-10', 1, $heute ), '1 Monat Frist: 2026-11-10 noch nicht' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2025-01-01', 0, $heute ), '0 = deaktiviert, löscht nie' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '', 12, $heute ), 'kein Datum: nie abgelaufen' );
+	ok( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( '2025-01-01', -5, $heute ), 'negativ: nie abgelaufen' );
+} );
+
 echo "logic-smoke: OK\n";

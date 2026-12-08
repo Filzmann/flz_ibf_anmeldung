@@ -6,6 +6,20 @@ ergänzt.
 
 ## Unreleased
 
+- Feature: Aufbewahrungsfrist mit automatischem DSGVO-Löschlauf —
+  Einstellung „Aufbewahrungsfrist in Monaten“ (Ganzzahl 0–120, Default 12,
+  0 = deaktiviert; zählt ab dem Datum der Fortbildung). Täglicher Lauf über
+  den bestehenden gemeinsamen Cron-Hook (`flz_ibf_erinnerung_cron` →
+  `Flz_Ibf_Service::daily_maintenance()`), idempotent, bei Deaktivierung
+  entfernt. Löscht alle Anmeldungen (alle Status) abgelaufener Fortbildungen
+  vollständig via `wp_delete_post(..., true)` inkl. Meta; Fortbildungen
+  bleiben erhalten; Fehler pro Anmeldung brechen den Lauf nicht ab und werden
+  datensparsam protokolliert. Protokoll (Zeit + Anzahlen, keine
+  Personendaten) als Option `flz_ibf_loeschlauf` und Anzeige auf der
+  Anmeldeseite. Smoke-Tests (a–e) + DDEV verifiziert.
+- Chore: Plugin-Header auf Zielbetrieb angepasst — Name „IBF-Anmeldung“,
+  Author „ambulante dienste e.V.“, Plugin-URI entfernt (keine Fremdbezüge);
+  README.md und readme.txt abgeglichen; Slug/Textdomain unverändert.
 - Fix: `ibf_fortbildung` jetzt mit `show_in_rest=true` + Editor-Support —
   Fortbildungen sind im Block-Editor (Gutenberg) bearbeitbar. Shortcode
   `[ibf_anmeldung]` und dynamischer Block `flz-ibf/anmeldung`

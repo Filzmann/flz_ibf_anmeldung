@@ -13,6 +13,18 @@ defined( 'ABSPATH' ) || exit;
 final class Flz_Ibf_Service {
 
 	/**
+	 * Option: Aufbewahrungsfrist in Monaten (0 = deaktiviert, Default 12).
+	 * Zählt ab dem Datum der Fortbildung.
+	 */
+	const OPTION_AUFBEWAHRUNG_MONATE = 'flz_ibf_aufbewahrung_monate';
+
+	/**
+	 * Option: Protokoll des letzten Löschlaufs (nur Zeitstempel + Anzahlen,
+	 * keine personenbezogenen Daten).
+	 */
+	const OPTION_LOESCHLAUF = 'flz_ibf_loeschlauf';
+
+	/**
 	 * Neue Anmeldung aus (bereits nonce-/honeypot-geprüften) Formulardaten.
 	 *
 	 * @param array $input fortbildung_id, name, email, felder.
@@ -247,5 +259,82 @@ final class Flz_Ibf_Service {
 	 */
 	public static function csv_export( int $fortbildung_id ): string {
 		return Flz_Ibf_Csv::export( $fortbildung_id );
+	}
+
+	/**
+	 * Gemeinsamer täglicher Wartungslauf (Cron): Erinnerungs-Mail +
+	 * Löschlauf (Aufbewahrungsfrist).
+	 *
+	 * @return array{ok: bool, erinnerung: array, loeschlauf: array}
+	 */
+	public static function daily_maintenance(): array {
+		$erinnerung = self::erinnerung_cron();
+		$loeschlauf  = self::loeschlauf();
+		return array(
+			'ok'          => $erinnerung['ok'] && $loeschlauf['ok'],
+			'erinnerung'  => $erinnerung,
+			'loeschlauf'  => $loeschlauf,
+		);
+	}
+
+	/**
+	 * Löschlauf (DSGVO): löscht alle Anmeldungen (alle Status), deren
+	 * Fortbildungstermin länger als die konfigurierte Frist zurückliegt.
+	 * Fortbildungen selbst bleiben erhalten. Idempotent; Fehler pro
+	 * Anmeldung brechen den Lauf nicht ab und werden protokolliert.
+	 *
+	 * @return array{ok: bool, code: string, monate: int, deleted: int, errors: int}
+	 */
+	public static function loeschlauf(): array {
+		$monate = (int) get_option( self::OPTION_AUFBEWAHRUNG_MONATE, 12 );
+		$out    = array( 'ok' => true, 'code' => 'ok', 'monate' => $monate, 'deleted' => 0, 'errors' => 0 );
+		if ( $monate > 0 ) {
+			$heute = current_time( 'Y-m-d' );
+			foreach ( Flz_Ibf_Store::all_fortbildungen() as $fortbildung ) {
+				if ( ! Flz_Ibf_Logic::aufbewahrung_abgelaufen( $fortbildung['datum'], $monate, $heute ) ) {
+					continue;
+				}
+				$res = Flz_Ibf_Store::query_anmeldungen( $fortbildung['id'], array( 'per_page' => -1 ) );
+				foreach ( $res['items'] as $an ) {
+					$id = (int) $an['id'];
+					try {
+						if ( Flz_Ibf_Store::delete_anmeldung( $id ) ) {
+							++$out['deleted'];
+						} else {
+							++$out['errors'];
+							self::log_loeschlauf_error( $id, 'wp_delete_post fehlgeschlagen' );
+						}
+					} catch ( \Throwable $e ) {
+						++$out['errors'];
+						self::log_loeschlauf_error( $id, $e->getMessage() );
+					}
+				}
+			}
+		}
+		self::record_loeschlauf( $out['deleted'], $out['errors'] );
+		return $out;
+	}
+
+	/**
+	 * Löschlauf-Protokoll speichern (nur Zeitstempel + Anzahlen —
+	 * datensparsam, ohne personenbezogene Einzeldaten).
+	 */
+	private static function record_loeschlauf( int $deleted, int $errors ): void {
+		update_option(
+			self::OPTION_LOESCHLAUF,
+			array(
+				'ts'      => current_time( 'mysql' ),
+				'deleted' => $deleted,
+				'errors'  => $errors,
+			)
+		);
+	}
+
+	/**
+	 * Fehler beim Löschen datensparsam protokollieren (nur Post-ID, keine
+	 * Namen/E-Mails/Tokens).
+	 */
+	private static function log_loeschlauf_error( int $anmeldung_id, string $message ): void {
+		error_log( '[flz_ibf_anmeldung] Löschlauf: Anmeldung ' . $anmeldung_id . ' nicht gelöscht: ' . $message );
 	}
 }

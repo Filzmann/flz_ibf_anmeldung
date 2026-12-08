@@ -5,6 +5,7 @@
  * @var string $sender_name
  * @var string $sender_email
  * @var int    $erinnerung_tage
+ * @var int    $aufbewahrung_monate
  * @var array  $templates  key => array(label, subject, body, default)
  * @var string $form_action
  *
@@ -37,6 +38,13 @@ defined( 'ABSPATH' ) || exit;
 				<td>
 					<input type="number" id="flz_ibf_erinnerung_tage" name="<?php echo esc_attr( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ); ?>" value="<?php echo esc_attr( (string) $erinnerung_tage ); ?>" min="0" max="30" step="1" />
 					<p class="description"><?php esc_html_e( '0 = deaktiviert. Die Mail geht einmalig an alle bestätigten Teilnehmer und enthält einen Link zum Selbst-Abmelden (damit die Warteliste nachrücken kann). Versand über WP-Cron (täglich).', 'flz_ibf_anmeldung' ); ?></p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row"><label for="flz_ibf_aufbewahrung_monate"><?php esc_html_e( 'Aufbewahrungsfrist in Monaten', 'flz_ibf_anmeldung' ); ?></label></th>
+				<td>
+					<input type="number" id="flz_ibf_aufbewahrung_monate" name="<?php echo esc_attr( Flz_Ibf_Service::OPTION_AUFBEWAHRUNG_MONATE ); ?>" value="<?php echo esc_attr( (string) $aufbewahrung_monate ); ?>" min="0" max="120" step="1" />
+					<p class="description"><?php esc_html_e( '0 = deaktiviert. Anmeldungen werden automatisch und irreversibel gelöscht, sobald das Datum der Fortbildung länger als die Frist zurückliegt (DSGVO-Löschung, kein Archiv). Fortbildungen bleiben erhalten. Lauf über WP-Cron (täglich); das Protokoll (Zeit + Anzahl) ist auf der Anmeldeseite sichtbar.', 'flz_ibf_anmeldung' ); ?></p>
 				</td>
 			</tr>
 		</table>

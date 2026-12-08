@@ -54,6 +54,31 @@ final class Flz_Ibf_Logic {
 	}
 
 	/**
+	 * Ist die Aufbewahrungsfrist für eine Fortbildung abgelaufen?
+	 * Maßgeblich ist das Veranstaltungsdatum (nicht das Anmeldedatum):
+	 * abgelaufen, wenn datum strikt älter als heute minus $monate Monate.
+	 * $monate <= 0 oder leeres Datum = nie abgelaufen (deaktiviert/kein Datum).
+	 */
+	public static function aufbewahrung_abgelaufen( string $datum, int $monate, ?string $heute = null ): bool {
+		$datum = self::normalize_date( $datum );
+		if ( '' === $datum || $monate <= 0 ) {
+			return false;
+		}
+		if ( null === $heute ) {
+			$heute = self::today();
+		}
+		$heute = self::normalize_date( $heute );
+		if ( '' === $heute ) {
+			return false;
+		}
+		$cutoff = strtotime( $heute . ' -' . $monate . ' months' );
+		if ( false === $cutoff ) {
+			return false;
+		}
+		return strtotime( $datum ) < $cutoff;
+	}
+
+	/**
 	 * Ist die Erinnerungs-Mail fällig? Genau dann, wenn das Veranstaltungsdatum
 	 * heute oder in 1..n Tagen liegt (n <= 0 oder leeres Datum = nie fällig).
 	 */

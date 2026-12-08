@@ -1,5 +1,5 @@
-=== FLZ IBF-Anmeldung ===
-Contributors: filzmann
+=== IBF-Anmeldung ===
+Contributors: ambulante-dienste-ev
 Tags: fortbildung, training, registration, warteliste, internal
 Requires at least: 6.5
 Tested up to: 7.1
@@ -12,7 +12,7 @@ Verwaltung innerbetrieblicher Fortbildungen mit öffentlicher Anmeldung, Warteli
 
 == Description ==
 
-FLZ IBF-Anmeldung verwaltet innerbetriebliche Fortbildungen (Custom Post Type `ibf_fortbildung`) mit frei konfigurierbaren Anmeldefeldern, Datum/Uhrzeit, Ort, Zielgruppe, Anmeldeschluss und Kapazität.
+IBF-Anmeldung verwaltet innerbetriebliche Fortbildungen (Custom Post Type `ibf_fortbildung`) mit frei konfigurierbaren Anmeldefeldern, Datum/Uhrzeit, Ort, Zielgruppe, Anmeldeschluss und Kapazität.
 
 Teilnehmende melden sich ohne Login über Shortcode `[ibf_anmeldung]` oder den Gutenberg-Block `flz-ibf/anmeldung` an; auf der Fortbildungs-Einzelansicht erscheint das Formular automatisch, sobald die Fortbildung sichtbar ist. Es wird kein Platzlimit beim Anmelden durchgesetzt; das Formular schließt automatisch am Anmeldeschluss. Doppelte Anmeldungen mit gleicher E-Mail werden pro Fortbildung verhindert, eine Eingangsbestätigung geht automatisch per E-Mail raus, und die Abmeldung erfolgt über einen token-gesicherten Link.
 

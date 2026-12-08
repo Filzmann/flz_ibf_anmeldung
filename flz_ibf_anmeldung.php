@@ -1,12 +1,11 @@
 <?php
 /**
- * Plugin Name: FLZ IBF-Anmeldung
- * Plugin URI: https://github.com/Filzmann/flz_ibf_anmeldung
- * Description: Verwaltung innerbetrieblicher Fortbildungen mit öffentlicher Anmeldung ohne Login, Warteliste, Auswahlmodus nach dem Anmeldeschluss und CSV-Export. Keine externen Dienste, keine Composer-Abhängigkeiten.
+ * Plugin Name: IBF-Anmeldung
+ * Description: Verwaltung innerbetrieblicher Fortbildungen mit öffentlicher Anmeldung ohne Login, Warteliste, Auswahlmodus nach dem Anmeldeschluss, konfigurierbaren Mail-Templates, Aufbewahrungsfrist mit automatischer Löschung und CSV-Export. Keine externen Dienste, keine Composer-Abhängigkeiten.
  * Version: 0.1.0
  * Requires at least: 6.5
  * Requires PHP: 8.1
- * Author: Tagore Gymnasium
+ * Author: ambulante dienste e.V.
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: flz_ibf_anmeldung

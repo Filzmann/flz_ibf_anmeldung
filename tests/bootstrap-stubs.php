@@ -186,7 +186,17 @@ function wp_update_post( $args ) {
 	}
 	return $id;
 }
-function wp_delete_post( $id, $force = false ) { unset( $GLOBALS['twp']['posts'][ (int) $id ] ); return true; }
+class WP_Error {
+	public $errors = array();
+	public function __construct( $code = '', $message = '' ) { if ( $code ) { $this->errors[ $code ] = $message; } }
+	public function get_error_message() { return implode( ' ', $this->errors ); }
+}
+function is_wp_error( $thing ) { return $thing instanceof WP_Error; }
+function wp_delete_post( $id, $force = false ) {
+	if ( ! empty( $GLOBALS['twp']['fail_delete_ids'] ) && in_array( (int) $id, $GLOBALS['twp']['fail_delete_ids'], true ) ) { return false; }
+	unset( $GLOBALS['twp']['posts'][ (int) $id ] );
+	return true;
+}
 function get_post( $id ) { $p = twp_post( (int) $id ); return $p ? (object) $p : null; }
 function get_post_type( $id ) { $p = twp_post( (int) $id ); return $p ? $p['post_type'] : false; }
 function get_post_meta( $id, $key = '', $single = false ) {
