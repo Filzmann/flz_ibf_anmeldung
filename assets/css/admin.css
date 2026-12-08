@@ -1,0 +1,47 @@
+.flz-ibf-kapazitaet {
+  background: #f0f0f1;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid #2271b1;
+}
+
+.flz-ibf-status {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 3px;
+  background: #f0f0f1;
+}
+
+.flz-ibf-status-bestaetigt {
+  background: #d8f0dc;
+  color: #1a5d1a;
+}
+
+.flz-ibf-status-warteliste {
+  background: #fcf3d8;
+  color: #7a5b00;
+}
+
+.flz-ibf-status-abgemeldet {
+  background: #f6d5d5;
+  color: #7a1f1f;
+}
+
+.flz-ibf-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.4rem;
+  background: #fcf3d8;
+  border: 1px solid #dba617;
+  border-radius: 3px;
+  font-size: 0.85em;
+}
+
+.flz-ibf-priority-form {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.flz-ibf-felder-table th {
+  text-align: left;
+}

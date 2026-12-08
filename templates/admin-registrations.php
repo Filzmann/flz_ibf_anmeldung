@@ -1,0 +1,78 @@
+<?php
+/**
+ * Anmeldetabelle je Fortbildung inkl. Kapazitätsanzeige, Auswahlmodus und CSV.
+ *
+ * @var Flz_Ibf_List_Table $table
+ * @var array $fortbildung
+ * @var array $counts
+ * @var array $nachruecker
+ * @var bool  $auswahlmodus
+ * @var string $csv_url
+ *
+ * @package flz_ibf_anmeldung
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+$status_labels = array(
+	'angemeldet' => __( 'angemeldet', 'flz_ibf_anmeldung' ),
+	'bestaetigt' => __( 'bestätigt', 'flz_ibf_anmeldung' ),
+	'warteliste' => __( 'warteliste', 'flz_ibf_anmeldung' ),
+	'abgemeldet' => __( 'abgemeldet', 'flz_ibf_anmeldung' ),
+);
+?>
+<div class="wrap flz-ibf-wrap">
+	<h1><?php echo esc_html( sprintf( __( 'Anmeldungen: %s', 'flz_ibf_anmeldung' ), $fortbildung['title'] ) ); ?></h1>
+
+	<p class="flz-ibf-kapazitaet">
+		<strong><?php esc_html_e( 'Kapazität:', 'flz_ibf_anmeldung' ); ?></strong>
+		<?php echo esc_html( $fortbildung['kapazitaet'] > 0 ? (string) $fortbildung['kapazitaet'] : __( 'unbegrenzt', 'flz_ibf_anmeldung' ) ); ?>
+		|
+		<?php foreach ( $status_labels as $slug => $label ) : ?>
+			<?php echo esc_html( $label ); ?>: <strong><?php echo esc_html( (string) ( $counts[ $slug ] ?? 0 ) ); ?></strong> |
+		<?php endforeach; ?>
+	</p>
+
+	<?php if ( $auswahlmodus ) : ?>
+		<div class="notice notice-info inline">
+			<p><strong><?php esc_html_e( 'Auswahlmodus:', 'flz_ibf_anmeldung' ); ?></strong>
+				<?php esc_html_e( 'Der Anmeldeschluss ist vorbei. Bestätigungen sind bis zur Kapazität möglich; weitere werden abgelehnt. Übrige Anmeldungen können auf die Warteliste gesetzt werden.', 'flz_ibf_anmeldung' ); ?>
+			</p>
+		</div>
+	<?php endif; ?>
+
+	<?php if ( array() !== $nachruecker ) : ?>
+		<div class="notice notice-warning inline">
+			<p><strong><?php esc_html_e( 'Nachrücker-Vorschläge (noch nicht bestätigt):', 'flz_ibf_anmeldung' ); ?></strong></p>
+			<ul>
+				<?php foreach ( $nachruecker as $an ) : ?>
+					<li><?php echo esc_html( $an['name'] ); ?> &lt;<?php echo esc_html( $an['email'] ); ?>&gt;</li>
+				<?php endforeach; ?>
+			</ul>
+		</div>
+	<?php endif; ?>
+
+	<p>
+		<a class="button" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'CSV-Export', 'flz_ibf_anmeldung' ); ?></a>
+		<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG ) ); ?>"><?php esc_html_e( 'Zurück zur Übersicht', 'flz_ibf_anmeldung' ); ?></a>
+	</p>
+
+	<form method="post" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+		<input type="hidden" name="post_type" value="<?php echo esc_attr( Flz_Ibf_Store::CPT_FORTBILDUNG ); ?>" />
+		<input type="hidden" name="page" value="<?php echo esc_attr( Flz_Ibf_Admin::PAGE ); ?>" />
+		<input type="hidden" name="fortbildung" value="<?php echo esc_attr( (string) $fortbildung['id'] ); ?>" />
+		<?php
+		wp_nonce_field( Flz_Ibf_Admin::NONCE_ADMIN );
+		$table->views();
+		$table->search_box( __( 'Anmeldungen durchsuchen', 'flz_ibf_anmeldung' ), 'anmeldung' );
+		$table->display();
+		?>
+	</form>
+	<form id="flz-ibf-priority-form" method="post" action="<?php echo esc_url( admin_url( 'edit.php' ) ); ?>">
+		<input type="hidden" name="post_type" value="<?php echo esc_attr( Flz_Ibf_Store::CPT_FORTBILDUNG ); ?>" />
+		<input type="hidden" name="page" value="<?php echo esc_attr( Flz_Ibf_Admin::PAGE ); ?>" />
+		<input type="hidden" name="fortbildung" value="<?php echo esc_attr( (string) $fortbildung['id'] ); ?>" />
+		<input type="hidden" name="flz_ibf_priority_save" value="1" />
+		<?php wp_nonce_field( Flz_Ibf_Admin::NONCE_ADMIN ); ?>
+	</form>
+</div>

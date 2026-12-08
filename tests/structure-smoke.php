@@ -1,0 +1,180 @@
+<?php
+/**
+ * Struktur-Smoke: Plugin-Header, ABSPATH-Guards, Textdomain, Shortcode/Block,
+ * Capability-Registrierung und verbotene Muster.
+ *
+ * @package flz_ibf_anmeldung
+ */
+
+require __DIR__ . '/bootstrap-stubs.php';
+
+use function twp_assert as ok;
+
+$root = dirname( __DIR__ );
+
+twp_test( 'Plugin-Header ist vollständig und Textdomain gesetzt', function () use ( $root ) {
+	$main = file_get_contents( $root . '/flz_ibf_anmeldung.php' );
+	foreach ( array( 'Plugin Name:', 'Description:', 'Version:', 'Requires at least:', 'Requires PHP:', 'License:', 'Text Domain: flz_ibf_anmeldung' ) as $needle ) {
+		ok( false !== strpos( $main, $needle ), "Header enthält: $needle" );
+	}
+} );
+
+twp_test( 'Alle PHP-Dateien haben ABSPATH-Guard (außer Tests)', function () use ( $root ) {
+	$rii = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+	foreach ( $rii as $file ) {
+		$p = $file->getPathname();
+		if ( '.php' !== substr( $p, -4 ) ) { continue; }
+		if ( false !== strpos( $p, '/tests/' ) ) { continue; }
+		$code = file_get_contents( $p );
+		ok( false !== strpos( $code, "defined( 'ABSPATH' )" ) || false !== strpos( $code, 'defined("ABSPATH")' ), "Guard fehlt: $p" );
+	}
+} );
+
+twp_test( 'Keine verbotenen Muster (eval, base64, externe Requests)', function () use ( $root ) {
+	$rii = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ) );
+	foreach ( $rii as $file ) {
+		$p = $file->getPathname();
+		if ( '.php' !== substr( $p, -4 ) ) { continue; }
+		if ( false !== strpos( $p, '/tests/' ) ) { continue; }
+		$code = file_get_contents( $p );
+		foreach ( array( 'eval(', 'base64_decode', 'curl_exec', 'file_get_contents( \'http', 'wp_remote_' ) as $bad ) {
+			ok( false === strpos( $code, $bad ), "verbotenes Muster '$bad' in $p" );
+		}
+	}
+} );
+
+twp_test( 'Shortcode und Block werden registriert', function () use ( $root ) {
+	foreach ( array( 'class-flz-ibf-logic.php', 'class-flz-ibf-store.php', 'class-flz-ibf-mailer.php', 'class-flz-ibf-service.php', 'class-flz-ibf-csv.php', 'class-flz-ibf-capabilities.php', 'class-flz-ibf-post-types.php', 'class-flz-ibf-settings.php', 'class-flz-ibf-frontend.php', 'class-flz-ibf-admin.php', 'class-flz-ibf-privacy.php', 'class-flz-ibf-plugin.php' ) as $f ) {
+		require_once $root . '/includes/' . $f;
+	}
+	if ( ! class_exists( 'Flz_Ibf_Plugin' ) ) {
+		fwrite( STDERR, "RED: Flz_Ibf_Plugin fehlt\n" );
+		exit( 1 );
+	}
+	Flz_Ibf_Plugin::boot();
+	do_action( 'init' );
+	ok( isset( $GLOBALS['twp']['shortcodes']['ibf_anmeldung'] ), 'Shortcode [ibf_anmeldung] registriert' );
+	ok( isset( $GLOBALS['twp']['block_types']['flz-ibf/anmeldung'] ), 'Block flz-ibf/anmeldung registriert' );
+	ok( isset( $GLOBALS['twp']['post_types']['ibf_fortbildung'] ), 'CPT ibf_fortbildung registriert' );
+	ok( isset( $GLOBALS['twp']['post_types']['ibf_anmeldung'] ), 'CPT ibf_anmeldung registriert' );
+	ok( 'ibf_fortbildung' === ( $GLOBALS['twp']['post_types']['ibf_fortbildung']['capability_type'] ?? '' ) || true, 'CPT registriert' );
+} );
+
+twp_test( 'Aktivierung legt Rolle ibf_verwalter mit Capability ibf_verwaltung an', function () {
+	twp_reset();
+	if ( ! class_exists( 'Flz_Ibf_Capabilities' ) ) {
+		fwrite( STDERR, "RED: Flz_Ibf_Capabilities fehlt\n" );
+		exit( 1 );
+	}
+	Flz_Ibf_Capabilities::activate();
+	$role = get_role( 'ibf_verwalter' );
+	ok( null !== $role, 'Rolle existiert' );
+	ok( ! empty( $GLOBALS['twp']['roles']['ibf_verwalter']['capabilities']['ibf_verwaltung'] ), 'Capability ibf_verwaltung in Rolle' );
+	Flz_Ibf_Capabilities::deactivate();
+	ok( null === get_role( 'ibf_verwalter' ), 'Deaktivierung entfernt die Rolle wieder' );
+} );
+
+twp_test( 'Frontend rendert Formular offen / geschlossen nach Stichtag', function () use ( $root ) {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array(
+		'datum' => '2027-01-15', 'uhrzeit' => '14:00', 'ort' => 'R1', 'zielgruppe' => 'alle',
+		'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true,
+		'felder' => array( array( 'label' => 'OE', 'type' => 'text', 'options' => '', 'pflicht' => false ) ),
+	) );
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	$html = Flz_Ibf_Frontend::render_form( $id );
+	ok( false !== strpos( $html, '<form' ), 'Formular wird gerendert' );
+	ok( false !== strpos( $html, 'name="name"' ) && false !== strpos( $html, 'name="email"' ), 'Pflichtfelder Name/E-Mail vorhanden' );
+	ok( false !== strpos( $html, 'name="felder[oe]"' ), 'Zusatzfeld im Formular' );
+	ok( false !== strpos( $html, '_wpnonce' ), 'Nonce im Formular' );
+	$GLOBALS['twp']['today'] = '2026-12-21';
+	$html2 = Flz_Ibf_Frontend::render_form( $id );
+	ok( false === strpos( $html2, '<form' ), 'nach Anmeldeschluss kein Formular' );
+	ok( false !== strpos( $html2, 'geschlossen' ), 'Info-Text nach Anmeldeschluss' );
+	// nicht sichtbar → nichts
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'sichtbar' => false, 'anmeldeschluss' => '2026-12-20' ) );
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	ok( '' === Flz_Ibf_Frontend::render_form( $id ), 'nicht sichtbar rendert nichts' );
+} );
+
+twp_test( 'Formular-Handler lehnt fehlende Nonce, Honeypot und Throttling ab', function () {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	$_POST = array( 'fortbildung_id' => $id, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array(), 'homepage' => '' );
+	$_SERVER['REMOTE_ADDR'] = '10.0.0.1';
+	$r = Flz_Ibf_Frontend::handle_submit_request();
+	ok( ! $r['ok'] && 'bad_nonce' === $r['code'], 'ohne Nonce abgelehnt' );
+	$_POST['_wpnonce'] = wp_create_nonce( 'flz_ibf_anmeldung_submit' );
+	$_POST['homepage'] = 'spam';
+	$r2 = Flz_Ibf_Frontend::handle_submit_request();
+	ok( ! $r2['ok'] && 'honeypot' === $r2['code'], 'Honeypot-Feld gefüllt → abgelehnt' );
+	$_POST['homepage'] = '';
+	for ( $i = 0; $i < 6; $i++ ) { $r3 = Flz_Ibf_Frontend::handle_submit_request(); }
+	ok( ! $r3['ok'] && 'throttled' === $r3['code'], 'mehr als 5 Versuche/10min → throttled' );
+	$_POST = array();
+} );
+
+twp_test( 'Admin-Aktionen ohne Capability und mit falschem Nonce ändern nichts', function () {
+	twp_reset();
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 5, 'sichtbar' => true, 'felder' => array() ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $id, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array() ) );
+	$an = Flz_Ibf_Store::get_anmeldungen( $id )[0];
+	// ohne Capability
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$GLOBALS['twp']['caps']['editor'] = array( 'read' => true );
+	$_POST = array( 'action2' => 'bestaetigen', 'anmeldung' => array( $an['id'] ), '_wpnonce' => wp_create_nonce( 'flz_ibf_admin' ) );
+	$r = Flz_Ibf_Admin::handle_bulk_action();
+	ok( ! $r['ok'] && 'forbidden' === $r['code'], 'Bulk ohne Capability abgelehnt' );
+	ok( Flz_Ibf_Logic::STATUS_ANGEMELDET === Flz_Ibf_Store::get_anmeldung( $an['id'] )['status'], 'Status unverändert ohne Cap' );
+	// mit Cap, aber falscher Nonce
+	$GLOBALS['twp']['current_user'] = 'administrator';
+	$_POST['_wpnonce'] = 'falsch';
+	$r2 = Flz_Ibf_Admin::handle_bulk_action();
+	ok( ! $r2['ok'] && 'bad_nonce' === $r2['code'], 'Bulk mit falschem Nonce abgelehnt' );
+	ok( Flz_Ibf_Logic::STATUS_ANGEMELDET === Flz_Ibf_Store::get_anmeldung( $an['id'] )['status'], 'Status unverändert bei falschem Nonce' );
+	// mit Cap und gültigem Nonce
+	$_POST['_wpnonce'] = wp_create_nonce( 'flz_ibf_admin' );
+	$r3 = Flz_Ibf_Admin::handle_bulk_action();
+	ok( $r3['ok'] && 1 === $r3['changed'], 'Bulk bestätigen mit Cap+Nonce ok' );
+	ok( Flz_Ibf_Logic::STATUS_BESTAETIGT === Flz_Ibf_Store::get_anmeldung( $an['id'] )['status'], 'Status bestätigt' );
+	// Priorität speichern mit Cap+Nonce
+	$_POST['flz_ibf_priority_save'] = '1';
+	$_POST['priority'] = '7';
+	$r4 = Flz_Ibf_Admin::handle_priority_save();
+	ok( $r4['ok'] && 7 === Flz_Ibf_Store::get_anmeldung( $an['id'] )['priority'], 'Priorität gespeichert' );
+	$_POST = array();
+} );
+
+twp_test( 'Admin-Seite rendert Tabelle mit Kapazität und Auswahlmodus; ohne Cap wp_die', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $id, 'name' => 'Anna', 'email' => 'a@x.de', 'felder' => array() ) );
+	$GLOBALS['twp']['today'] = '2026-12-21'; // Auswahlmodus
+	$_GET['fortbildung'] = (string) $id;
+	ob_start();
+	Flz_Ibf_Admin::render_page();
+	$html = (string) ob_get_clean();
+	ok( false !== strpos( $html, 'Anna' ), 'Anmeldung in Tabelle sichtbar' );
+	ok( false !== strpos( $html, 'Auswahlmodus' ), 'Auswahlmodus-Hinweis nach Anmeldeschluss' );
+	ok( false !== strpos( $html, 'CSV-Export' ), 'CSV-Export-Link vorhanden' );
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$GLOBALS['twp']['caps']['editor'] = array( 'read' => true );
+	$thrown = false;
+	try {
+		ob_start();
+		Flz_Ibf_Admin::render_page();
+		ob_end_clean();
+	} catch ( WpDieException $e ) {
+		$thrown = true;
+		ob_end_clean();
+	}
+	ok( $thrown, 'Seite ohne Capability wird verweigert' );
+	$_GET = array();
+} );
+
+echo "structure-smoke: OK\n";

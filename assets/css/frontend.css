@@ -1,0 +1,69 @@
+.flz-ibf-formular {
+  max-width: 36rem;
+  border: 1px solid #dcdcde;
+  border-radius: 4px;
+  padding: 1rem 1.25rem;
+  background: #fff;
+}
+
+.flz-ibf-titel {
+  margin-top: 0;
+}
+
+.flz-ibf-details span {
+  display: inline-block;
+  margin-right: 1rem;
+}
+
+.flz-ibf-field label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.flz-ibf-field input[type="text"],
+.flz-ibf-field input[type="email"],
+.flz-ibf-field select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.flz-ibf-field .required {
+  color: #b32d2e;
+}
+
+.flz-ibf-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.flz-ibf-submit {
+  cursor: pointer;
+}
+
+.flz-ibf-notice {
+  border-left: 4px solid #72aee6;
+  background: #f0f6fb;
+  padding: 0.5rem 0.75rem;
+}
+
+.flz-ibf-notice-ok {
+  border-left-color: #00a32a;
+  background: #f0f8f0;
+}
+
+.flz-ibf-notice-error {
+  border-left-color: #d63638;
+  background: #fcf0f1;
+}
+
+.flz-ibf-notice:focus,
+.flz-ibf-submit:focus,
+.flz-ibf-field input:focus,
+.flz-ibf-field select:focus {
+  outline: 2px solid #2271b1;
+  outline-offset: 1px;
+}

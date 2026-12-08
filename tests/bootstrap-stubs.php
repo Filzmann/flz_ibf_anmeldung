@@ -1,0 +1,420 @@
+<?php
+/**
+ * Minimale WordPress-Stub-Schicht für die plain-PHP-Smoke-Tests.
+ *
+ * Simuliert In-Memory: Posts/Post-Meta, Optionen, Hooks, Mails, Nonces,
+ * Capabilities/Rollen, Transients und einen WP_Query-Mini-Engine für genau
+ * die Abfrageformen, die Flz_Ibf_Store verwendet.
+ *
+ * @package flz_ibf_anmeldung
+ */
+
+error_reporting( E_ALL );
+
+// mbstring-Polyfills, falls die CLI-PHP ohne mbstring läuft.
+if ( ! function_exists( 'mb_strpos' ) ) {
+	function mb_strpos( $haystack, $needle, $offset = 0 ) { return strpos( (string) $haystack, (string) $needle, $offset ); }
+}
+if ( ! function_exists( 'mb_strtolower' ) ) {
+	function mb_strtolower( $s, $encoding = 'UTF-8' ) { return strtolower( (string) $s ); }
+}
+if ( ! function_exists( 'mb_strlen' ) ) {
+	function mb_strlen( $s, $encoding = 'UTF-8' ) { return strlen( (string) $s ); }
+}
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', '/tmp/wp-stub/' );
+}
+if ( ! defined( 'WP_CONTENT_DIR' ) ) {
+	define( 'WP_CONTENT_DIR', ABSPATH . 'wp-content' );
+}
+if ( ! defined( 'FLZ_IBF_ANMELDUNG_DIR' ) ) {
+	define( 'FLZ_IBF_ANMELDUNG_DIR', dirname( __DIR__ ) . '/' );
+}
+if ( ! defined( 'FLZ_IBF_ANMELDUNG_FILE' ) ) {
+	define( 'FLZ_IBF_ANMELDUNG_FILE', dirname( __DIR__ ) . '/flz_ibf_anmeldung.php' );
+}
+if ( ! defined( 'FLZ_IBF_ANMELDUNG_VERSION' ) ) {
+	define( 'FLZ_IBF_ANMELDUNG_VERSION', '0.1.0' );
+}
+
+$GLOBALS['twp'] = array(
+	'posts'         => array(),
+	'next_post_id'  => 1,
+	'options'       => array(),
+	'hooks'         => array(),
+	'mails'         => array(),
+	'nonces'        => array(),
+	'caps'          => array( 'administrator' => array( 'ibf_verwaltung' => true ) ),
+	'current_user'  => 'administrator',
+	'roles'         => array( 'administrator' => array( 'capabilities' => array( 'ibf_verwaltung' => true ) ) ),
+	'transients'    => array(),
+	'redirects'     => array(),
+	'block_types'   => array(),
+	'shortcodes'    => array(),
+	'post_types'    => array(),
+	'enqueued'      => array(),
+	'today'         => '2026-12-10',
+	'is_admin'      => false,
+	'wp_die'        => null,
+	'settings'      => array(),
+);
+
+function twp_reset(): void {
+	$GLOBALS['twp'] = array(
+		'posts' => array(), 'next_post_id' => 1, 'options' => array(), 'hooks' => array(),
+		'mails' => array(), 'nonces' => array(),
+		'caps' => array( 'administrator' => array( 'ibf_verwaltung' => true ) ),
+		'current_user' => 'administrator',
+		'roles' => array( 'administrator' => array( 'capabilities' => array( 'ibf_verwaltung' => true ) ) ),
+		'transients' => array(), 'redirects' => array(), 'block_types' => array(),
+		'shortcodes' => array(), 'post_types' => array(), 'enqueued' => array(),
+		'today' => '2026-12-10', 'is_admin' => false, 'wp_die' => null, 'settings' => array(),
+	);
+}
+
+function twp_post( int $id ): ?array {
+	return $GLOBALS['twp']['posts'][ $id ] ?? null;
+}
+
+function twp_meta( int $id, string $key ) {
+	return $GLOBALS['twp']['posts'][ $id ]['meta'][ $key ] ?? null;
+}
+
+/* ----- Hooks ----- */
+function add_action( $hook, $cb, $prio = 10, $args = 1 ) { $GLOBALS['twp']['hooks'][ $hook ][] = $cb; return true; }
+function add_filter( $hook, $cb, $prio = 10, $args = 1 ) { $GLOBALS['twp']['hooks'][ $hook ][] = $cb; return true; }
+function do_action( $hook, ...$args ) {
+	foreach ( $GLOBALS['twp']['hooks'][ $hook ] ?? array() as $cb ) { call_user_func_array( $cb, $args ); }
+}
+function apply_filters( $hook, $value, ...$args ) {
+	foreach ( $GLOBALS['twp']['hooks'][ $hook ] ?? array() as $cb ) { $value = call_user_func_array( $cb, array_merge( array( $value ), $args ) ); }
+	return $value;
+}
+function register_activation_hook( $file, $cb ) { $GLOBALS['twp']['activation'] = $cb; }
+function register_deactivation_hook( $file, $cb ) { $GLOBALS['twp']['deactivation'] = $cb; }
+
+/* ----- i18n / Escaping ----- */
+function __( $text, $domain = 'default' ) { return $text; }
+function _e( $text, $domain = 'default' ) { echo $text; }
+function esc_html__( $text, $domain = 'default' ) { return $text; }
+function esc_attr__( $text, $domain = 'default' ) { return $text; }
+function esc_html_e( $text, $domain = 'default' ) { echo htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
+function wp_specialchars_decode( $s, $quotes = ENT_QUOTES ) { return htmlspecialchars_decode( (string) $s, $quotes ); }
+function get_bloginfo( $show = 'name' ) { return 'Testblog'; }
+function has_shortcode( $content, $tag ) { return false !== strpos( (string) $content, '[' . $tag ); }
+function has_block( $block_name, $content = null ) { return false !== strpos( (string) $content, '<!-- wp:' . $block_name ); }
+function is_singular( $post_type = '' ) { return false; }
+function wp_is_post_revision( $id ) { return false; }
+function esc_html( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
+function esc_attr( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
+function esc_url( $u ) { return $u; }
+function esc_url_raw( $u ) { return $u; }
+function esc_textarea( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
+function sanitize_text_field( $t ) { return trim( strip_tags( (string) $t ) ); }
+function sanitize_textarea_field( $t ) { return trim( strip_tags( (string) $t ) ); }
+function sanitize_email( $e ) { return trim( (string) $e ); }
+function sanitize_key( $k ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ) ); }
+function remove_accents( $s ) { return $s; }
+function absint( $v ) { return abs( (int) $v ); }
+function wp_unslash( $v ) { return $v; }
+function checked( $a, $b = true, $echo = true ) { $r = $a == $b ? ' checked="checked"' : ''; if ( $echo ) { echo $r; } return $r; }
+function selected( $a, $b = true, $echo = true ) { $r = $a == $b ? ' selected="selected"' : ''; if ( $echo ) { echo $r; } return $r; }
+
+/* ----- Paths / URLs ----- */
+function plugin_dir_path( $f ) { return dirname( $f ) . '/'; }
+function plugin_basename( $f ) { return basename( dirname( $f ) ) . '/' . basename( $f ); }
+function plugins_url( $p = '', $f = '' ) { return 'https://example.test/wp-content/plugins/flz_ibf_anmeldung' . $p; }
+function home_url( $p = '' ) { return 'https://example.test' . $p; }
+function admin_url( $p = '' ) { return 'https://example.test/wp-admin/' . $p; }
+function add_query_arg( $k, $v = null, $url = null ) {
+	if ( is_array( $k ) ) { $args = $k; } else { $args = array( $k => $v ); }
+	$url  = $url ?? 'https://example.test/';
+	$sep  = false === strpos( $url, '?' ) ? '?' : '&';
+	return $url . $sep . http_build_query( $args );
+}
+function wp_safe_redirect( $url, $status = 302 ) { $GLOBALS['twp']['redirects'][] = $url; return true; }
+function wp_redirect( $url, $status = 302 ) { $GLOBALS['twp']['redirects'][] = $url; return true; }
+
+/* ----- Zeit ----- */
+function current_time( $type = 'mysql' ) {
+	$ts = strtotime( $GLOBALS['twp']['today'] . ' 12:00:00' );
+	if ( 'timestamp' === $type ) { return $ts; }
+	if ( 'Y-m-d' === $type ) { return gmdate( 'Y-m-d', $ts ); }
+	return gmdate( 'Y-m-d H:i:s', $ts );
+}
+function wp_date( $format, $ts = null ) { return gmdate( $format, $ts ?? time() ); }
+
+/* ----- Posts / Meta ----- */
+function wp_insert_post( $args, $wp_error = false ) {
+	$id = $GLOBALS['twp']['next_post_id']++;
+	$GLOBALS['twp']['posts'][ $id ] = array(
+		'ID'          => $id,
+		'post_type'   => $args['post_type'] ?? 'post',
+		'post_status' => $args['post_status'] ?? 'publish',
+		'post_title'  => $args['post_title'] ?? '',
+		'post_date'   => $args['post_date'] ?? current_time( 'mysql' ),
+		'meta'        => array(),
+	);
+	return $id;
+}
+function wp_update_post( $args ) {
+	$id = (int) $args['ID'];
+	if ( isset( $GLOBALS['twp']['posts'][ $id ] ) ) {
+		foreach ( $args as $k => $v ) {
+			if ( 'ID' !== $k && 'meta' !== $k ) { $GLOBALS['twp']['posts'][ $id ][ $k ] = $v; }
+		}
+	}
+	return $id;
+}
+function wp_delete_post( $id, $force = false ) { unset( $GLOBALS['twp']['posts'][ (int) $id ] ); return true; }
+function get_post( $id ) { $p = twp_post( (int) $id ); return $p ? (object) $p : null; }
+function get_post_type( $id ) { $p = twp_post( (int) $id ); return $p ? $p['post_type'] : false; }
+function get_post_meta( $id, $key = '', $single = false ) {
+	$p = twp_post( (int) $id );
+	if ( ! $p ) { return $single ? '' : array(); }
+	if ( '' === $key ) { return $p['meta']; }
+	if ( $single ) { return $p['meta'][ $key ] ?? ''; }
+	return isset( $p['meta'][ $key ] ) ? array( $p['meta'][ $key ] ) : array();
+}
+function update_post_meta( $id, $key, $value ) {
+	$GLOBALS['twp']['posts'][ (int) $id ]['meta'][ $key ] = $value;
+	return true;
+}
+function delete_post_meta( $id, $key ) { unset( $GLOBALS['twp']['posts'][ (int) $id ]['meta'][ $key ] ); return true; }
+function get_permalink( $id ) { return home_url( '/?p=' . (int) $id ); }
+function register_post_type( $pt, $args ) { $GLOBALS['twp']['post_types'][ $pt ] = $args; return (object) $args; }
+function register_post_meta( $pt, $key, $args ) { return true; }
+
+/* ----- WP_Query Mini-Engine ----- */
+class WP_Query {
+	public $posts = array();
+	public $found_posts = 0;
+	public $max_num_pages = 0;
+	public $query_vars = array();
+
+	public function __construct( $args = array() ) {
+		$this->query_vars = $args;
+		$posts = array_values( $GLOBALS['twp']['posts'] );
+		$type  = $args['post_type'] ?? 'post';
+		$posts = array_values( array_filter( $posts, static function ( $p ) use ( $type ) {
+			return is_array( $type ) ? in_array( $p['post_type'], $type, true ) : $p['post_type'] === $type;
+		} ) );
+		if ( isset( $args['post_status'] ) && 'any' !== $args['post_status'] ) {
+			$st = (array) $args['post_status'];
+			$posts = array_values( array_filter( $posts, static function ( $p ) use ( $st ) { return in_array( $p['post_status'], $st, true ); } ) );
+		}
+		if ( isset( $args['post__in'] ) ) {
+			$posts = array_values( array_filter( $posts, static function ( $p ) use ( $args ) { return in_array( $p['ID'], $args['post__in'], true ); } ) );
+		}
+		if ( ! empty( $args['meta_query'] ) ) {
+			$posts = array_values( array_filter( $posts, function ( $p ) use ( $args ) {
+				return self::match_meta_query( $p, $args['meta_query'] );
+			} ) );
+		}
+		if ( ! empty( $args['s'] ) ) {
+			$s = mb_strtolower( (string) $args['s'] );
+			$posts = array_values( array_filter( $posts, static function ( $p ) use ( $s ) {
+				return false !== mb_strpos( mb_strtolower( $p['post_title'] ), $s );
+			} ) );
+		}
+		// Sortierung
+		$orderby = $args['orderby'] ?? 'date';
+		$order   = strtoupper( $args['order'] ?? 'DESC' );
+		$clauses = $args['meta_query'] ?? array();
+		usort( $posts, function ( $a, $b ) use ( $orderby, $order, $clauses ) {
+			$pairs = is_array( $orderby ) ? $orderby : array( $orderby => $order );
+			foreach ( $pairs as $field => $dir ) {
+				$dir = strtoupper( (string) $dir );
+				if ( 'date' === $field ) { $va = $a['post_date']; $vb = $b['post_date']; }
+				elseif ( 'title' === $field ) { $va = $a['post_title']; $vb = $b['post_title']; }
+				elseif ( 'meta_value' === $field || 'meta_value_num' === $field ) {
+					$key = $args['meta_key'] ?? '';
+					$va  = $a['meta'][ $key ] ?? '';
+					$vb  = $b['meta'][ $key ] ?? '';
+					if ( 'meta_value_num' === $field ) { $va = (float) $va; $vb = (float) $vb; }
+				} elseif ( is_string( $field ) && isset( $clauses[ $field ] ) && is_array( $clauses[ $field ] ) && isset( $clauses[ $field ]['key'] ) ) {
+					$key = $clauses[ $field ]['key'];
+					$va  = $a['meta'][ $key ] ?? '';
+					$vb  = $b['meta'][ $key ] ?? '';
+				} else {
+					continue;
+				}
+				$cmp = is_numeric( $va ) && is_numeric( $vb ) ? $va <=> $vb : strcmp( (string) $va, (string) $vb );
+				if ( 0 !== $cmp ) { return 'ASC' === $dir ? $cmp : -$cmp; }
+			}
+			return 0;
+		} );
+		$this->found_posts = count( $posts );
+		$per = $args['posts_per_page'] ?? 10;
+		if ( $per > 0 ) {
+			$this->max_num_pages = max( 1, (int) ceil( $this->found_posts / $per ) );
+			$page = max( 1, (int) ( $args['paged'] ?? 1 ) );
+			$posts = array_slice( $posts, ( $page - 1 ) * $per, $per );
+		} else {
+			$this->max_num_pages = 1;
+		}
+		if ( isset( $args['fields'] ) && 'ids' === $args['fields'] ) {
+			$this->posts = array_map( static function ( $p ) { return $p['ID']; }, $posts );
+		} else {
+			$this->posts = array_map( static function ( $p ) { return (object) $p; }, $posts );
+		}
+	}
+
+	public static function match_meta_query( array $p, array $mq ): bool {
+		$relation = strtoupper( $mq['relation'] ?? 'AND' );
+		$results  = array();
+		foreach ( $mq as $k => $clause ) {
+			if ( 'relation' === $k || ! is_array( $clause ) || ! isset( $clause['key'] ) ) { continue; }
+			$key     = $clause['key'];
+			$compare = strtoupper( $clause['compare'] ?? '=' );
+			$value   = $clause['value'] ?? null;
+			$exists  = array_key_exists( $key, $p['meta'] );
+			$actual  = $exists ? $p['meta'][ $key ] : null;
+			switch ( $compare ) {
+				case 'EXISTS': $r = $exists; break;
+				case 'NOT EXISTS': $r = ! $exists; break;
+				case 'IN': $r = $exists && in_array( $actual, (array) $value, true ); break;
+				case 'NOT IN': $r = ! $exists || ! in_array( $actual, (array) $value, true ); break;
+				case '!=': $r = $actual != $value; break;
+				case '>=': $r = $exists && $actual >= $value; break;
+				case '<=': $r = $exists && $actual <= $value; break;
+				default: $r = $exists && $actual == $value;
+			}
+			$results[] = $r;
+		}
+		if ( array() === $results ) { return true; }
+		return 'OR' === $relation ? in_array( true, $results, true ) : ! in_array( false, $results, true );
+	}
+}
+
+/* ----- Optionen / Settings ----- */
+function get_option( $k, $default = false ) { return $GLOBALS['twp']['options'][ $k ] ?? $default; }
+function update_option( $k, $v ) { $GLOBALS['twp']['options'][ $k ] = $v; return true; }
+function delete_option( $k ) { unset( $GLOBALS['twp']['options'][ $k ] ); return true; }
+function register_setting( $g, $k, $args = array() ) { $GLOBALS['twp']['settings'][ $k ] = $args; return true; }
+function add_settings_section( ...$a ) { return true; }
+function add_settings_field( ...$a ) { return true; }
+function settings_fields( $g ) { echo ''; }
+function do_settings_sections( $p ) { return true; }
+function submit_button( $t = '' ) { echo ''; }
+
+/* ----- Nonces ----- */
+function wp_create_nonce( $action = -1 ) { $n = 'nonce_' . md5( $action . '|' . ( $GLOBALS['twp']['current_user'] ?? '' ) ); $GLOBALS['twp']['nonces'][ $n ] = $action; return $n; }
+function wp_verify_nonce( $nonce, $action = -1 ) { return isset( $GLOBALS['twp']['nonces'][ $nonce ] ) && $GLOBALS['twp']['nonces'][ $nonce ] === $action ? 1 : false; }
+function wp_nonce_field( $action = -1, $name = '_wpnonce', $referer = true, $echo = true ) { $n = wp_create_nonce( $action ); if ( $echo ) { echo '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $n ) . '">'; } return $n; }
+function wp_nonce_url( $url, $action = -1 ) { return add_query_arg( '_wpnonce', wp_create_nonce( $action ), $url ); }
+function check_admin_referer( $action = -1, $query_arg = '_wpnonce' ) { $n = $_REQUEST[ $query_arg ] ?? ''; if ( ! wp_verify_nonce( $n, $action ) ) { twp_wp_die( 'nonce' ); } return true; }
+
+/* ----- Rechte ----- */
+function current_user_can( $cap ) { return ! empty( $GLOBALS['twp']['caps'][ $GLOBALS['twp']['current_user'] ][ $cap ] ); }
+
+class Twp_Role {
+	public $name;
+	public $capabilities = array();
+	public function __construct( $name, $caps = array() ) { $this->name = $name; $this->capabilities = $caps; }
+	public function add_cap( $cap ) { $this->capabilities[ $cap ] = true; $GLOBALS['twp']['roles'][ $this->name ]['capabilities'][ $cap ] = true; }
+	public function remove_cap( $cap ) { unset( $this->capabilities[ $cap ] ); unset( $GLOBALS['twp']['roles'][ $this->name ]['capabilities'][ $cap ] ); }
+}
+
+function get_role( $r ) { return isset( $GLOBALS['twp']['roles'][ $r ] ) ? new Twp_Role( $r, $GLOBALS['twp']['roles'][ $r ]['capabilities'] ) : null; }
+function add_role( $r, $label, $caps = array() ) { $GLOBALS['twp']['roles'][ $r ] = array( 'capabilities' => is_array( $caps ) ? $caps : array() ); return get_role( $r ); }
+function remove_role( $r ) { unset( $GLOBALS['twp']['roles'][ $r ] ); return true; }
+
+/* ----- Mail ----- */
+function wp_mail( $to, $subject, $message, $headers = array(), $attachments = array() ) {
+	$GLOBALS['twp']['mails'][] = array( 'to' => $to, 'subject' => $subject, 'message' => $message, 'headers' => $headers );
+	return true;
+}
+
+/* ----- Diverses ----- */
+function wp_generate_password( $length = 12, $special = true, $extra = false ) { return substr( md5( uniqid( (string) mt_rand(), true ) ), 0, $length ); }
+function wp_rand( $min = 0, $max = 0 ) { return mt_rand( $min, $max ); }
+function get_transient( $k ) { return $GLOBALS['twp']['transients'][ $k ] ?? false; }
+function set_transient( $k, $v, $exp = 0 ) { $GLOBALS['twp']['transients'][ $k ] = $v; return true; }
+function delete_transient( $k ) { unset( $GLOBALS['twp']['transients'][ $k ] ); return true; }
+function is_admin() { return $GLOBALS['twp']['is_admin']; }
+function add_shortcode( $tag, $cb ) { $GLOBALS['twp']['shortcodes'][ $tag ] = $cb; }
+function shortcode_atts( $pairs, $atts, $shortcode = '' ) { $atts = (array) $atts; $out = array(); foreach ( $pairs as $k => $d ) { $out[ $k ] = $atts[ $k ] ?? $d; } return $out; }
+function register_block_type( $name, $args = array() ) { $GLOBALS['twp']['block_types'][ $name ] = $args; return (object) $args; }
+function wp_register_script( ...$a ) { $GLOBALS['twp']['enqueued'][] = $a[0]; return true; }
+function wp_register_style( ...$a ) { $GLOBALS['twp']['enqueued'][] = $a[0]; return true; }
+function wp_enqueue_script( ...$a ) { $GLOBALS['twp']['enqueued'][] = $a[0]; return true; }
+function wp_enqueue_style( ...$a ) { $GLOBALS['twp']['enqueued'][] = $a[0]; return true; }
+function wp_script_is( ...$a ) { return false; }
+function load_plugin_textdomain( ...$a ) { return true; }
+function add_meta_box( ...$a ) { $GLOBALS['twp']['meta_boxes'][] = $a; return true; }
+function add_menu_page( ...$a ) { $GLOBALS['twp']['menus'][] = $a; return 'menu'; }
+function add_submenu_page( ...$a ) { $GLOBALS['twp']['menus'][] = $a; return 'submenu'; }
+function add_options_page( ...$a ) { $GLOBALS['twp']['menus'][] = $a; return 'options'; }
+function wp_list_pluck( $list, $field ) { return array_map( static function ( $i ) use ( $field ) { return is_object( $i ) ? $i->$field : $i[ $field ]; }, $list ); }
+function get_queried_object_id() { return $GLOBALS['twp']['queried'] ?? 0; }
+
+class WpDieException extends Exception {}
+function twp_wp_die( $msg = '' ) { $GLOBALS['twp']['wp_die'] = $msg; throw new WpDieException( (string) $msg ); }
+function wp_die( $msg = '', $title = '', $args = array() ) { twp_wp_die( $msg ); }
+
+class WP_List_Table {
+	public $_args = array();
+	public $items = array();
+	public $_pagination_args = array();
+	protected $_column_headers = array();
+	public function __construct( $args = array() ) { $this->_args = $args; }
+	public function get_columns() { return array(); }
+	public function prepare_items() {}
+	public function display() {
+		echo '<table class="wp-list-table widefat fixed striped">';
+		$this->print_column_headers();
+		$this->display_rows_or_placeholder();
+		echo '</table>';
+	}
+	public function print_column_headers() {
+		list( $columns ) = $this->_column_headers ?: array( array(), array(), array(), '' );
+		echo '<tr>';
+		foreach ( $columns as $col => $label ) { echo '<th>' . $label . '</th>'; }
+		echo '</tr>';
+	}
+	public function display_rows_or_placeholder() {
+		list( $columns ) = $this->_column_headers ?: array( array(), array(), array(), '' );
+		if ( empty( $this->items ) ) {
+			echo '<tr><td colspan="' . max( 1, count( $columns ) ) . '">keine</td></tr>';
+			return;
+		}
+		foreach ( $this->items as $item ) {
+			echo '<tr>';
+			foreach ( $columns as $col => $label ) {
+				$method = 'column_' . $col;
+				$cell   = method_exists( $this, $method ) ? $this->$method( $item ) : $this->column_default( $item, $col );
+				echo '<td>' . $cell . '</td>';
+			}
+			echo '</tr>';
+		}
+	}
+	public function column_default( $item, $column_name ) { return ''; }
+	public function get_sortable_columns() { return array(); }
+	public function views() {}
+	public function bulk_actions() {}
+	public function search_box( $t, $i ) {}
+	public function pagination( $t ) {}
+	public function get_pagenum() { return max( 1, (int) ( $_GET['paged'] ?? 1 ) ); }
+	public function set_pagination_args( $args ) { $this->_pagination_args = $args; }
+}
+
+/* ----- Test-Helfer ----- */
+function twp_assert( bool $cond, string $msg ): void {
+	if ( ! $cond ) {
+		fwrite( STDERR, "ASSERT FEHLGESCHLAGEN: $msg\n" );
+		exit( 1 );
+	}
+}
+function twp_assert_eq( $expected, $actual, string $msg ): void {
+	if ( $expected !== $actual ) {
+		fwrite( STDERR, "ASSERT FEHLGESCHLAGEN: $msg\n  erwartet: " . var_export( $expected, true ) . "\n  Ist:      " . var_export( $actual, true ) . "\n" );
+		exit( 1 );
+	}
+}
+function twp_test( string $name, callable $fn ): void {
+	$twp_before = $GLOBALS['twp']['posts'] ?? array();
+	$fn();
+	echo "ok - $name\n";
+}
