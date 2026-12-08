@@ -44,7 +44,7 @@ twp_test( 'Keine verbotenen Muster (eval, base64, externe Requests)', function (
 } );
 
 twp_test( 'Shortcode und Block werden registriert', function () use ( $root ) {
-	foreach ( array( 'class-flz-ibf-logic.php', 'class-flz-ibf-store.php', 'class-flz-ibf-mailer.php', 'class-flz-ibf-service.php', 'class-flz-ibf-csv.php', 'class-flz-ibf-capabilities.php', 'class-flz-ibf-post-types.php', 'class-flz-ibf-settings.php', 'class-flz-ibf-frontend.php', 'class-flz-ibf-admin.php', 'class-flz-ibf-privacy.php', 'class-flz-ibf-plugin.php' ) as $f ) {
+	foreach ( array( 'class-flz-ibf-logic.php', 'class-flz-ibf-store.php', 'class-flz-ibf-mailer.php', 'class-flz-ibf-service.php', 'class-flz-ibf-csv.php', 'class-flz-ibf-capabilities.php', 'class-flz-ibf-post-types.php', 'class-flz-ibf-settings.php', 'class-flz-ibf-frontend.php', 'class-flz-ibf-admin.php', 'class-flz-ibf-privacy.php', 'class-flz-ibf-cron.php', 'class-flz-ibf-plugin.php' ) as $f ) {
 		require_once $root . '/includes/' . $f;
 	}
 	if ( ! class_exists( 'Flz_Ibf_Plugin' ) ) {
@@ -344,6 +344,171 @@ twp_test( 'Admin-Tabelle: Notiz-Spalte, Datalist mit Tags, Row-Form rendert', fu
 	Flz_Ibf_Admin::enqueue_assets( 'admin.php?page=flz_ibf_anmeldungen' );
 	ok( in_array( 'flz-ibf-admin-list', $GLOBALS['twp']['enqueued'], true ), 'admin-list.js auf der Listenseite enqueued' );
 	$_GET = array();
+} );
+
+/* --- Cron-Registrierung --- */
+twp_test( 'Cron: Aktivierung plant täglichen Erinnerungs-Hook, Deaktivierung räumt auf', function () {
+	twp_reset();
+	Flz_Ibf_Cron::activate();
+	ok( false !== wp_next_scheduled( Flz_Ibf_Cron::HOOK ), 'Cron-Hook geplant' );
+	Flz_Ibf_Cron::activate();
+	ok( false !== wp_next_scheduled( Flz_Ibf_Cron::HOOK ), 'doppelte Aktivierung schadet nicht' );
+	Flz_Ibf_Cron::deactivate();
+	ok( false === wp_next_scheduled( Flz_Ibf_Cron::HOOK ), 'Deaktivierung entfernt Hook' );
+} );
+
+/* --- Einstellungen: Mail-Templates + Erinnerungstage --- */
+twp_test( 'Einstellungen: Templates und Erinnerungstage speichern (sanitized, 0..30), Render zeigt Felder', function () {
+	twp_reset();
+	$_POST = array(
+		'flz_ibf_settings_save'          => '1',
+		'_wpnonce_save'                   => wp_create_nonce( 'flz_ibf_settings_save' ),
+		Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE => '5',
+		Flz_Ibf_Mailer::option_subject( 'zusage' ) => 'Zusage {fortbildung}',
+		Flz_Ibf_Mailer::option_body( 'zusage' )    => "Hallo {name},\n<b>Ort</b>: {ort}\n",
+	);
+	$r = Flz_Ibf_Settings::handle_save_request();
+	ok( $r['ok'] && 'ok' === $r['code'], 'Save ok' );
+	ok( 5 === (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ), 'Tage gespeichert' );
+	ok( 'Zusage {fortbildung}' === get_option( Flz_Ibf_Mailer::option_subject( 'zusage' ) ), 'Betreff-Template gespeichert' );
+	$body = (string) get_option( Flz_Ibf_Mailer::option_body( 'zusage' ) );
+	ok( false === strpos( $body, '<b>' ), 'Body sanitized (Tags raus)' );
+	ok( false !== strpos( $body, '{name}' ), 'Platzhalter bleiben erhalten' );
+	$_POST[ Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ] = '99';
+	Flz_Ibf_Settings::handle_save_request();
+	ok( 30 === (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ), 'Tage auf 30 begrenzt' );
+	$_POST[ Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ] = '-3';
+	Flz_Ibf_Settings::handle_save_request();
+	ok( 0 === (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ), 'Tage nicht negativ' );
+	$_POST = array();
+	// Render der Einstellungsseite zeigt Template-Felder
+	$GLOBALS['twp']['is_admin'] = true;
+	ob_start();
+	Flz_Ibf_Settings::render_page();
+	$html = (string) ob_get_clean();
+	ok( false !== strpos( $html, Flz_Ibf_Mailer::option_body( 'zusage' ) ), 'Textarea für Zusage-Template vorhanden' );
+	ok( false !== strpos( $html, Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ), 'Feld für Erinnerungstage vorhanden' );
+	ok( false !== strpos( $html, '{abmelde_link}' ), 'Platzhalter-Hilfe wird angezeigt' );
+} );
+
+/* --- Admin: Liste fixieren --- */
+twp_test( 'Admin: Teilnehmerliste fixieren (Cap+Nonce) setzt Meta und mailt; ohne Nonce abgelehnt', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'datum' => '2027-01-15', 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	$_GET = array( 'page' => Flz_Ibf_Admin::PAGE, 'fortbildung' => (string) $fb, 'flz_ibf_aktion' => 'fixieren', '_wpnonce' => 'falsch' );
+	$r = Flz_Ibf_Admin::handle_row_action();
+	ok( ! $r['ok'] && 'bad_nonce' === $r['code'], 'Fixieren mit falschem Nonce abgelehnt' );
+	ok( '' === Flz_Ibf_Store::get_fortbildung( $fb )['fixiert'], 'kein Fixiert-Meta ohne Nonce' );
+	$_GET['_wpnonce'] = wp_create_nonce( Flz_Ibf_Admin::NONCE_ADMIN );
+	$GLOBALS['twp']['mails'] = array();
+	$r2 = Flz_Ibf_Admin::handle_row_action();
+	ok( $r2['ok'] && 'liste_fixiert' === $r2['code'] && 1 === $r2['sent'], 'Fixieren ok, eine Mail' );
+	ok( '' !== Flz_Ibf_Store::get_fortbildung( $fb )['fixiert'], 'Fixiert-Meta gesetzt' );
+	ok( 1 === count( $GLOBALS['twp']['mails'] ) && false !== strpos( $GLOBALS['twp']['mails'][0]['subject'], 'fixiert' ), 'Fixierungs-Mail raus' );
+	$_GET = array();
+} );
+
+/* --- Admin: krank (Row mit Hinweis, Bulk) --- */
+twp_test( 'Admin: Row-Aktion krank mit Hinweis + Bulk krank lösen Nachrücker aus', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'datum' => '2027-01-15', 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 1, 'sichtbar' => true, 'felder' => array() ) );
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array() ) );
+	$b = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	Flz_Ibf_Service::set_status( $b['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	$_GET = array(
+		'page' => Flz_Ibf_Admin::PAGE, 'fortbildung' => (string) $fb,
+		'flz_ibf_aktion' => 'krank', 'anmeldung' => (string) $a['id'],
+		'flz_ibf_hinweis' => 'Grippe', '_wpnonce' => wp_create_nonce( Flz_Ibf_Admin::NONCE_ADMIN ),
+	);
+	$r = Flz_Ibf_Admin::handle_row_action();
+	ok( $r['ok'] && 'nachruecker_vorgeschlagen' === $r['code'], 'Row-Aktion krank ok mit Nachrücker' );
+	$an = Flz_Ibf_Store::get_anmeldung( $a['id'] );
+	ok( 'krank' === $an['status'], 'Status krank' );
+	ok( false !== strpos( $an['notiz'], 'krank' ) && false !== strpos( $an['notiz'], 'Grippe' ), 'Hinweis in Notiz' );
+	ok( '' !== Flz_Ibf_Store::get_anmeldung( $b['id'] )['nachrueck'], 'Nachrücker markiert' );
+	// Bulk krank auf b
+	$_GET = array();
+	$_POST = array(
+		'page' => Flz_Ibf_Admin::PAGE, 'fortbildung' => (string) $fb,
+		'_wpnonce' => wp_create_nonce( Flz_Ibf_Admin::NONCE_ADMIN ),
+		'action' => 'krank', 'anmeldung' => array( (string) $b['id'] ),
+	);
+	$r2 = Flz_Ibf_Admin::handle_bulk_action();
+	ok( $r2['ok'] && 1 === $r2['changed'], 'Bulk krank ok' );
+	ok( 'krank' === Flz_Ibf_Store::get_anmeldung( $b['id'] )['status'], 'Bulk setzt krank' );
+	// Bulk ohne Nonce abgelehnt
+	$_POST['_wpnonce'] = 'falsch';
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'C', 'email' => 'c@x.de', 'felder' => array() ) );
+	$c = Flz_Ibf_Store::get_anmeldungen( $fb );
+	$c_id = null;
+	foreach ( $c as $x ) { if ( 'c@x.de' === $x['email'] ) { $c_id = $x['id']; } }
+	$_POST['anmeldung'] = array( (string) $c_id );
+	$r3 = Flz_Ibf_Admin::handle_bulk_action();
+	ok( ! $r3['ok'] && 'bad_nonce' === $r3['code'], 'Bulk ohne Nonce abgelehnt' );
+	ok( 'angemeldet' === Flz_Ibf_Store::get_anmeldung( $c_id )['status'], 'Status unverändert ohne Nonce' );
+	$_POST = array();
+} );
+
+/* --- Teilnehmerliste (Druckansicht mit Unterschriftsfeld) --- */
+twp_test( 'Teilnehmerliste: nur bestätigte, mit Unterschriftsfeld; Cap+Nonce erzwungen', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$fb = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB-XY' ) );
+	Flz_Ibf_Store::save_fortbildung( $fb, array( 'datum' => '2027-01-15', 'uhrzeit' => '14:00', 'ort' => 'Raum 101', 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'Anna A', 'email' => 'a@x.de', 'felder' => array() ) );
+	$b = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'Bernd B', 'email' => 'b@x.de', 'felder' => array() ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	Flz_Ibf_Service::set_status( $b['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	$html = Flz_Ibf_Admin::render_teilnehmerliste( $fb );
+	ok( false !== strpos( $html, 'Unterschrift' ), 'Unterschriftsfeld/-spalte vorhanden' );
+	ok( false !== strpos( $html, 'Anna A' ), 'bestätigte Person gelistet' );
+	ok( false === strpos( $html, 'Bernd B' ), 'Warteliste nicht auf der Teilnehmerliste' );
+	ok( false !== strpos( $html, 'FB-XY' ) && false !== strpos( $html, 'Raum 101' ), 'Titel und Ort im Druck' );
+	// ohne Capability
+	$GLOBALS['twp']['current_user'] = 'editor';
+	$GLOBALS['twp']['caps']['editor'] = array( 'read' => true );
+	$_GET = array( 'fortbildung' => (string) $fb, '_wpnonce' => wp_create_nonce( Flz_Ibf_Admin::NONCE_LISTE ) );
+	$thrown = false;
+	try { ob_start(); Flz_Ibf_Admin::handle_teilnehmerliste(); ob_end_clean(); } catch ( WpDieException $e ) { $thrown = true; ob_end_clean(); }
+	ok( $thrown, 'Druckansicht ohne Cap verweigert' );
+	// mit Cap, falscher Nonce
+	$GLOBALS['twp']['current_user'] = 'administrator';
+	$_GET['_wpnonce'] = 'falsch';
+	$thrown2 = false;
+	try { ob_start(); Flz_Ibf_Admin::handle_teilnehmerliste(); ob_end_clean(); } catch ( WpDieException $e ) { $thrown2 = true; ob_end_clean(); }
+	ok( $thrown2, 'Druckansicht ohne gültigen Nonce verweigert' );
+	// mit Cap + Nonce: gibt HTML aus
+	$_GET['_wpnonce'] = wp_create_nonce( Flz_Ibf_Admin::NONCE_LISTE );
+	ob_start();
+	try { Flz_Ibf_Admin::handle_teilnehmerliste(); } catch ( \Throwable $e ) { /* exit im Stub nicht nötig */ }
+	$out = (string) ob_get_clean();
+	ok( false !== strpos( $out, 'Anna A' ), 'Handler gibt Druckansicht aus' );
+	$_GET = array();
+} );
+
+/* --- Admin-Seite: Fixieren-Button und Druck-Link --- */
+twp_test( 'Admin-Seite zeigt Fixieren-Aktion und Teilnehmerliste-Link sowie krank-Status', function () {
+	twp_reset();
+	$GLOBALS['twp']['is_admin'] = true;
+	$id = wp_insert_post( array( 'post_type' => 'ibf_fortbildung', 'post_status' => 'publish', 'post_title' => 'FB' ) );
+	Flz_Ibf_Store::save_fortbildung( $id, array( 'anmeldeschluss' => '2026-12-20', 'kapazitaet' => 2, 'sichtbar' => true, 'felder' => array() ) );
+	$_GET['fortbildung'] = (string) $id;
+	$_REQUEST['fortbildung'] = (string) $id;
+	ob_start();
+	Flz_Ibf_Admin::render_page();
+	$html = (string) ob_get_clean();
+	ok( false !== strpos( $html, 'fixieren' ), 'Fixieren-Aktion auf der Seite' );
+	ok( false !== strpos( $html, 'Teilnehmerliste' ), 'Teilnehmerliste-Druck-Link auf der Seite' );
+	ok( false !== strpos( $html, 'krank' ), 'Status krank in den Ansichten/Labels' );
+	$_GET = array();
+	$_REQUEST = array();
 } );
 
 echo "structure-smoke: OK\n";

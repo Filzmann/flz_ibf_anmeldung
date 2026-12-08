@@ -9,6 +9,8 @@
  * @var array $notiz_tags
  * @var bool  $auswahlmodus
  * @var string $csv_url
+ * @var string $liste_url
+ * @var string $fixieren_url
  *
  * @package flz_ibf_anmeldung
  */
@@ -19,6 +21,7 @@ $status_labels = array(
 	'angemeldet' => __( 'angemeldet', 'flz_ibf_anmeldung' ),
 	'bestaetigt' => __( 'bestätigt', 'flz_ibf_anmeldung' ),
 	'warteliste' => __( 'warteliste', 'flz_ibf_anmeldung' ),
+	'krank'      => __( 'krank', 'flz_ibf_anmeldung' ),
 	'abgemeldet' => __( 'abgemeldet', 'flz_ibf_anmeldung' ),
 );
 ?>
@@ -53,8 +56,16 @@ $status_labels = array(
 		</div>
 	<?php endif; ?>
 
+	<?php if ( '' !== (string) $fortbildung['fixiert'] ) : ?>
+		<div class="notice notice-success inline">
+			<p><?php echo esc_html( sprintf( __( 'Teilnehmerliste fixiert am %s.', 'flz_ibf_anmeldung' ), $fortbildung['fixiert'] ) ); ?></p>
+		</div>
+	<?php endif; ?>
+
 	<p>
 		<a class="button" href="<?php echo esc_url( $csv_url ); ?>"><?php esc_html_e( 'CSV-Export', 'flz_ibf_anmeldung' ); ?></a>
+		<a class="button" href="<?php echo esc_url( $liste_url ); ?>" target="_blank"><?php esc_html_e( 'Teilnehmerliste (Druck)', 'flz_ibf_anmeldung' ); ?></a>
+		<a class="button button-primary" href="<?php echo esc_url( $fixieren_url ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Teilnehmerliste jetzt fixieren und alle bestätigten Teilnehmer per E-Mail informieren?', 'flz_ibf_anmeldung' ) ); ?>');"><?php esc_html_e( 'Teilnehmerliste fixieren & mails senden', 'flz_ibf_anmeldung' ); ?></a>
 		<a class="button" href="<?php echo esc_url( admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG ) ); ?>"><?php esc_html_e( 'Zurück zur Übersicht', 'flz_ibf_anmeldung' ); ?></a>
 	</p>
 

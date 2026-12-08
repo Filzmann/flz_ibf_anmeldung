@@ -48,6 +48,22 @@
   }
 
   document.addEventListener('DOMContentLoaded', function () {
+    // "Als krank entfernen": optionaler Hinweis wird als Notiz-Tag angehängt.
+    document.querySelectorAll('.flz-ibf-aktion-krank').forEach(function (link) {
+      link.addEventListener('click', function (event) {
+        var hinweis = window.prompt('Hinweis zur Krankmeldung (optional, z. B. "Grippe"):', '');
+        if (hinweis === null) {
+          return; // abgebrochen
+        }
+        event.preventDefault();
+        var url = link.getAttribute('href');
+        if (hinweis.trim() !== '') {
+          url += '&flz_ibf_hinweis=' + encodeURIComponent(hinweis.trim());
+        }
+        window.location.href = url;
+      });
+    });
+
     var suggestions = collectSuggestions();
     var popup = document.createElement('div');
     popup.className = 'flz-ibf-notiz-badges';

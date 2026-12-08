@@ -37,6 +37,8 @@ final class Flz_Ibf_Store {
 	const FMETA_KAPAZITAET     = '_flz_ibf_kapazitaet';
 	const FMETA_SICHTBAR       = '_flz_ibf_sichtbar';
 	const FMETA_FELDER         = '_flz_ibf_felder';
+	const FMETA_FIXIERT        = '_flz_ibf_fixiert';
+	const FMETA_ERINNERUNG     = '_flz_ibf_erinnerung_gesendet';
 
 	/**
 	 * Fortbildung normalisiert laden.
@@ -58,7 +60,42 @@ final class Flz_Ibf_Store {
 			'kapazitaet'      => $kap,
 			'sichtbar'        => (bool) get_post_meta( $post_id, self::FMETA_SICHTBAR, true ),
 			'felder'          => Flz_Ibf_Logic::sanitize_feld_defs( (array) get_post_meta( $post_id, self::FMETA_FELDER, true ) ),
+			'fixiert'         => (string) get_post_meta( $post_id, self::FMETA_FIXIERT, true ),
+			'erinnerung_gesendet' => (string) get_post_meta( $post_id, self::FMETA_ERINNERUNG, true ),
 		);
+	}
+
+	/**
+	 * Einzelnes Fortbildungs-Meta-Feld schreiben.
+	 */
+	public static function update_fortbildung_meta( int $post_id, string $key, $value ): void {
+		update_post_meta( $post_id, $key, $value );
+	}
+
+	/**
+	 * Alle veröffentlichten Fortbildungen (für Cron/Übersichten).
+	 *
+	 * @return array[]
+	 */
+	public static function all_fortbildungen(): array {
+		$q   = new WP_Query(
+			array(
+				'post_type'      => self::CPT_FORTBILDUNG,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'orderby'        => 'title',
+				'order'          => 'ASC',
+			)
+		);
+		$out = array();
+		foreach ( $q->posts as $post ) {
+			$id = (int) ( is_object( $post ) ? $post->ID : $post );
+			$fb = self::get_fortbildung( $id );
+			if ( $fb ) {
+				$out[] = $fb;
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -199,7 +236,11 @@ final class Flz_Ibf_Store {
 				'meta_query'     => array(
 					array( 'key' => self::META_FORTBILDUNG_ID, 'value' => $fortbildung_id ),
 					array( 'key' => self::META_EMAIL, 'value' => Flz_Ibf_Logic::normalize_email( $email ) ),
-					array( 'key' => self::META_STATUS, 'compare' => 'NOT IN', 'value' => array( Flz_Ibf_Logic::STATUS_ABGEMELDET ) ),
+					array(
+						'key'     => self::META_STATUS,
+						'compare' => 'NOT IN',
+						'value'   => array( Flz_Ibf_Logic::STATUS_ABGEMELDET, Flz_Ibf_Logic::STATUS_KRANK ),
+					),
 				),
 			)
 		);

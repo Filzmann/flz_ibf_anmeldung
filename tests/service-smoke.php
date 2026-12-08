@@ -257,4 +257,112 @@ twp_test( 'Anmeldung ohne Notiz-Meta (Altbestand) bleibt in Liste, Filter und So
 	ok( 1 === count( $wl ) && 'alt@x.de' === $wl[0]['email'], 'Warteliste (Nachrücker-Reihenfolge) enthält Alt-Anmeldung' );
 } );
 
+/* --- Konfigurierbare Mail-Templates --- */
+twp_test( 'Mail-Templates: Default-Texte greifen, Optionen mit Platzhaltern überschreiben', function () {
+	twp_reset();
+	$fb = make_fortbildung();
+	$r = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'Anna', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$mail = $GLOBALS['twp']['mails'][0];
+	ok( false !== mb_strpos( $mail['subject'], 'Eingangsbestätigung' ), 'Default-Betreff Eingangsbestätigung' );
+	ok( false !== mb_strpos( $mail['message'], 'Anmeldeschluss' ), 'Default-Text enthält Anmeldeschluss-Hinweis' );
+	ok( false !== mb_strpos( $mail['message'], 'Anna' ), 'Default-Text personalisiert' );
+	// Überschreiben per Option mit Platzhaltern
+	update_option( 'flz_ibf_mail_zusage_subject', 'Zusage für {fortbildung} am {datum}!' );
+	update_option( 'flz_ibf_mail_zusage_body', "Hallo {name},\nOrt: {ort}\nAbmelden: {abmelde_link}\n" );
+	$GLOBALS['twp']['mails'] = array();
+	$res = Flz_Ibf_Service::set_status( $r['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	ok( $res['ok'], 'Bestätigung ok' );
+	$mail = $GLOBALS['twp']['mails'][0];
+	ok( 'Zusage für Test-Fortbildung am 2027-01-15!' === $mail['subject'], 'Betreff-Template mit Platzhaltern (auch {datum}) ersetzt' );
+	ok( false !== mb_strpos( $mail['message'], 'Hallo Anna,' ), 'Text-Template: Name ersetzt' );
+	ok( false !== mb_strpos( $mail['message'], 'Ort: Raum 101' ), 'Text-Template: Ort ersetzt' );
+	$an = Flz_Ibf_Store::get_anmeldung( $r['id'] );
+	ok( false !== mb_strpos( $mail['message'], 'flz_ibf_abmeldung=' . $an['token'] ), 'Abmelde-Link mit Token im Text-Template' );
+} );
+
+/* --- Fixierung der Teilnehmerliste --- */
+twp_test( 'fixiere_liste: setzt Fixiert-Meta und mailt nur bestätigte Teilnehmer', function () {
+	twp_reset();
+	$fb = make_fortbildung();
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$b = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	Flz_Ibf_Service::set_status( $b['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	$GLOBALS['twp']['mails'] = array();
+	$res = Flz_Ibf_Service::fixiere_liste( $fb );
+	ok( $res['ok'] && 'liste_fixiert' === $res['code'] && 1 === $res['sent'], 'Fixierung meldet einen Mailversand' );
+	$fb_after = Flz_Ibf_Store::get_fortbildung( $fb );
+	ok( '' !== $fb_after['fixiert'], 'Fixiert-Zeitstempel gesetzt' );
+	ok( 1 === count( $GLOBALS['twp']['mails'] ), 'nur eine Mail (nur bestätigte Person)' );
+	ok( 'a@x.de' === $GLOBALS['twp']['mails'][0]['to'], 'Mail an bestätigte Person' );
+	ok( false !== mb_strpos( $GLOBALS['twp']['mails'][0]['subject'], 'fixiert' ), 'Betreff kennzeichnet Fixierung' );
+	ok( false !== mb_strpos( $GLOBALS['twp']['mails'][0]['message'], 'flz_ibf_abmeldung=' ), 'Fixierungs-Mail enthält Abmelde-Button/Link' );
+	ok( ! Flz_Ibf_Service::fixiere_liste( 999999 )['ok'], 'unbekannte Fortbildung abgelehnt' );
+} );
+
+/* --- Erinnerungs-Mail per Cron --- */
+twp_test( 'erinnerung_cron: sendet n Tage vor Event einmalig an bestätigte, nie doppelt/vergangen', function () {
+	twp_reset();
+	$GLOBALS['twp']['today'] = '2026-12-10';
+	update_option( 'flz_ibf_erinnerung_tage', 2 );
+	$fb = make_fortbildung( array( 'datum' => '2026-12-11', 'anmeldeschluss' => '2026-12-20' ) );
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$b = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	Flz_Ibf_Service::set_status( $b['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	$GLOBALS['twp']['mails'] = array();
+	$res = Flz_Ibf_Service::erinnerung_cron();
+	ok( $res['ok'] && 1 === $res['sent'] && 1 === $res['fortbildungen'], 'Cron sendet einmalig an bestätigte Person' );
+	ok( 1 === count( $GLOBALS['twp']['mails'] ) && 'a@x.de' === $GLOBALS['twp']['mails'][0]['to'], 'Erinnerung nur an bestätigte' );
+	ok( false !== mb_strpos( $GLOBALS['twp']['mails'][0]['message'], 'flz_ibf_abmeldung=' ), 'Erinnerung enthält Abmelde-Button/Link' );
+	$fb_after = Flz_Ibf_Store::get_fortbildung( $fb );
+	ok( '2026-12-10' === $fb_after['erinnerung_gesendet'], 'Versand vermerkt' );
+	$GLOBALS['twp']['mails'] = array();
+	$res2 = Flz_Ibf_Service::erinnerung_cron();
+	ok( 0 === $res2['sent'] && 0 === count( $GLOBALS['twp']['mails'] ), 'kein Doppelversand' );
+	// Veranstaltungsdatum in der Vergangenheit → nie senden
+	$fb2 = make_fortbildung( array( 'datum' => '2026-12-01' ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb2, 'name' => 'C', 'email' => 'c@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$GLOBALS['twp']['mails'] = array();
+	$res3 = Flz_Ibf_Service::erinnerung_cron();
+	ok( 0 === $res3['fortbildungen'] && 0 === count( $GLOBALS['twp']['mails'] ), 'vergangenes Event ohne Mail' );
+	// n=0 deaktiviert
+	update_option( 'flz_ibf_erinnerung_tage', 0 );
+	$fb3 = make_fortbildung( array( 'datum' => '2026-12-10' ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb3, 'name' => 'D', 'email' => 'd@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$GLOBALS['twp']['mails'] = array();
+	$res4 = Flz_Ibf_Service::erinnerung_cron();
+	ok( 0 === $res4['sent'] && 0 === count( $GLOBALS['twp']['mails'] ), 'n=0 deaktiviert die Erinnerung' );
+} );
+
+/* --- Als krank entfernen (mit Hinweis) + Nachrücker --- */
+twp_test( 'set_krank: Status krank, Notiz-Hinweis, Nachrücker-Vorschlag, erneute Anmeldung erlaubt', function () {
+	twp_reset();
+	$fb = make_fortbildung( array( 'kapazitaet' => 1 ) );
+	$a = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	$b = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'B', 'email' => 'b@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	Flz_Ibf_Service::set_status( $a['id'], Flz_Ibf_Logic::STATUS_BESTAETIGT );
+	Flz_Ibf_Service::set_status( $b['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+	$GLOBALS['twp']['mails'] = array();
+	$res = Flz_Ibf_Service::set_krank( $a['id'], 'Grippe' );
+	ok( $res['ok'] && 'nachruecker_vorgeschlagen' === $res['code'], 'krank-Entfernung schlägt Nachrücker vor' );
+	$an = Flz_Ibf_Store::get_anmeldung( $a['id'] );
+	ok( 'krank' === $an['status'], 'Status krank gesetzt' );
+	ok( false !== mb_strpos( $an['notiz'], 'krank' ) && false !== mb_strpos( $an['notiz'], 'Grippe' ), 'Hinweis in Notiz-Tags' );
+	$b_after = Flz_Ibf_Store::get_anmeldung( $b['id'] );
+	ok( '' !== $b_after['nachrueck'], 'älteste Warteliste als Nachrücker markiert' );
+	ok( 1 === count( $GLOBALS['twp']['mails'] ) && 'b@x.de' === $GLOBALS['twp']['mails'][0]['to'], 'Info-Mail an Nachrücker' );
+	$counts = Flz_Ibf_Store::counts( $fb );
+	ok( 1 === $counts['krank'] && 1 === $counts['warteliste'] && 0 === $counts['bestaetigt'], 'Counts enthalten krank' );
+	ok( null === Flz_Ibf_Store::find_active_email( $fb, 'a@x.de' ), 'krank zählt nicht als aktiv (erneute Anmeldung erlaubt)' );
+	$again = Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'A', 'email' => 'a@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	ok( $again['ok'], 'erneute Anmeldung nach krank möglich' );
+	// krank aus warteliste löst keinen Nachrücker aus
+	Flz_Ibf_Service::set_krank( $b['id'], '' );
+	$GLOBALS['twp']['mails'] = array();
+	$res2 = Flz_Ibf_Service::set_krank( $b['id'], '' );
+	ok( ! $res2['ok'] && 'already' === $res2['code'], 'erneutes krank abgelehnt' );
+	ok( 0 === count( $GLOBALS['twp']['mails'] ), 'kein Nachrücker bei krank aus warteliste' );
+} );
+
 echo "service-smoke: OK\n";

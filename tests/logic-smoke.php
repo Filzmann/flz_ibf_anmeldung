@@ -123,4 +123,25 @@ twp_test( 'Notiz wird in eindeutige Tags zerlegt und normalisiert', function () 
 	ok( false === strpos( Flz_Ibf_Logic::sanitize_notiz( '<b>fett</b>' ), '<b>' ), 'HTML-Tags entfernt' );
 } );
 
+/* --- Status krank --- */
+twp_test( 'Status krank ist gültig, aber nicht aktiv (kein Dubletten-Schutz)', function () {
+	ok( in_array( 'krank', Flz_Ibf_Logic::statuses(), true ), 'krank im Statusmodell' );
+	ok( Flz_Ibf_Logic::is_valid_status( 'krank' ), 'krank ist gültig' );
+	ok( ! Flz_Ibf_Logic::is_active_status( 'krank' ), 'krank zählt nicht als aktiv' );
+	ok( Flz_Ibf_Logic::is_active_status( 'warteliste' ), 'warteliste bleibt aktiv' );
+	ok( ! Flz_Ibf_Logic::is_valid_status( 'xyz' ), 'unbekannter Status ungültig' );
+} );
+
+/* --- Erinnerungs-Mail: Fälligkeit n Tage vor Veranstaltung --- */
+twp_test( 'erinnerung_faellig: Fenster [0..n] Tage vor Datum, nie danach/vergangen', function () {
+	ok( Flz_Ibf_Logic::erinnerung_faellig( '2026-12-12', 2, '2026-12-10' ), '2 Tage vorher bei n=2' );
+	ok( Flz_Ibf_Logic::erinnerung_faellig( '2026-12-10', 2, '2026-12-10' ), 'am selben Tag fällig' );
+	ok( Flz_Ibf_Logic::erinnerung_faellig( '2026-12-11', 2, '2026-12-10' ), '1 Tag vorher fällig' );
+	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '2026-12-13', 2, '2026-12-10' ), '3 Tage vorher bei n=2 nicht fällig' );
+	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '2026-12-09', 2, '2026-12-10' ), 'vergangenes Datum nie fällig' );
+	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '2026-12-12', 0, '2026-12-10' ), 'n=0 deaktiviert' );
+	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '', 2, '2026-12-10' ), 'leeres Datum nie fällig' );
+	ok( ! Flz_Ibf_Logic::erinnerung_faellig( '2026-12-12', -1, '2026-12-10' ), 'negativ deaktiviert' );
+} );
+
 echo "logic-smoke: OK\n";

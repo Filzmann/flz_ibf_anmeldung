@@ -1,4 +1,6 @@
 <?php
+
+define( 'FLZ_IBF_TESTS', true );
 /**
  * Minimale WordPress-Stub-Schicht für die plain-PHP-Smoke-Tests.
  *
@@ -64,6 +66,7 @@ $GLOBALS['twp'] = array(
 	'is_admin'      => false,
 	'wp_die'        => null,
 	'settings'      => array(),
+	'cron'          => array(),
 );
 
 function twp_reset(): void {
@@ -76,7 +79,7 @@ function twp_reset(): void {
 		'transients' => array(), 'redirects' => array(), 'block_types' => array(),
 		'shortcodes' => array(), 'post_types' => array(), 'enqueued' => array(),
 		'today' => '2026-12-10', 'is_admin' => false, 'wp_die' => null, 'settings' => array(),
-		'singular' => null, 'queried' => 0,
+		'singular' => null, 'queried' => 0, 'cron' => array(),
 	);
 }
 
@@ -101,6 +104,11 @@ function apply_filters( $hook, $value, ...$args ) {
 function register_activation_hook( $file, $cb ) { $GLOBALS['twp']['activation'] = $cb; }
 function register_deactivation_hook( $file, $cb ) { $GLOBALS['twp']['deactivation'] = $cb; }
 
+/* ----- Cron ----- */
+function wp_schedule_event( $ts, $recurrence, $hook, $args = array() ) { $GLOBALS['twp']['cron'][ $hook ] = array( 'ts' => $ts, 'recurrence' => $recurrence ); return true; }
+function wp_next_scheduled( $hook, $args = array() ) { return $GLOBALS['twp']['cron'][ $hook ]['ts'] ?? false; }
+function wp_clear_scheduled_hook( $hook, $args = array() ) { $n = isset( $GLOBALS['twp']['cron'][ $hook ] ) ? 1 : 0; unset( $GLOBALS['twp']['cron'][ $hook ] ); return $n; }
+
 /* ----- i18n / Escaping ----- */
 function __( $text, $domain = 'default' ) { return $text; }
 function _e( $text, $domain = 'default' ) { echo $text; }
@@ -119,6 +127,8 @@ function esc_html( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF
 function esc_attr( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $u ) { return $u; }
 function esc_url_raw( $u ) { return $u; }
+function esc_js( $t ) { return addslashes( (string) $t ); }
+function esc_attr_e( $text, $domain = 'default' ) { echo htmlspecialchars( $text, ENT_QUOTES, 'UTF-8' ); }
 function esc_textarea( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function sanitize_text_field( $t ) { return trim( strip_tags( (string) $t ) ); }
 function sanitize_textarea_field( $t ) { return trim( strip_tags( (string) $t ) ); }

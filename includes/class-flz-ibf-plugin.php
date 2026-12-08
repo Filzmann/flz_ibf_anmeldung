@@ -22,6 +22,7 @@ final class Flz_Ibf_Plugin {
 
 		Flz_Ibf_Frontend::register();
 		Flz_Ibf_Privacy::register();
+		Flz_Ibf_Cron::register();
 
 		// Absender für alle wp_mail()-Aufrufe des Plugins.
 		add_filter( 'wp_mail_from', array( 'Flz_Ibf_Mailer', 'filter_from_email' ) );

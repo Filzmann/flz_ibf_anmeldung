@@ -16,6 +16,7 @@ final class Flz_Ibf_Logic {
 	const STATUS_ANGEMELDET = 'angemeldet';
 	const STATUS_BESTAETIGT = 'bestaetigt';
 	const STATUS_WARTELISTE = 'warteliste';
+	const STATUS_KRANK      = 'krank';
 	const STATUS_ABGEMELDET = 'abgemeldet';
 
 	const FELD_TYP_TEXT = 'text';
@@ -32,6 +33,7 @@ final class Flz_Ibf_Logic {
 			self::STATUS_ANGEMELDET,
 			self::STATUS_BESTAETIGT,
 			self::STATUS_WARTELISTE,
+			self::STATUS_KRANK,
 			self::STATUS_ABGEMELDET,
 		);
 	}
@@ -45,9 +47,30 @@ final class Flz_Ibf_Logic {
 
 	/**
 	 * Ist ein Status "aktiv" (nimmt an Dubletten-Prüfung teil)?
+	 * Abgemeldet und krank gelten als inaktiv (erneute Anmeldung erlaubt).
 	 */
 	public static function is_active_status( string $status ): bool {
-		return self::STATUS_ABGEMELDET !== $status;
+		return self::STATUS_ABGEMELDET !== $status && self::STATUS_KRANK !== $status;
+	}
+
+	/**
+	 * Ist die Erinnerungs-Mail fällig? Genau dann, wenn das Veranstaltungsdatum
+	 * heute oder in 1..n Tagen liegt (n <= 0 oder leeres Datum = nie fällig).
+	 */
+	public static function erinnerung_faellig( string $datum, int $tage, ?string $heute = null ): bool {
+		$datum = self::normalize_date( $datum );
+		if ( '' === $datum || $tage <= 0 ) {
+			return false;
+		}
+		if ( null === $heute ) {
+			$heute = self::today();
+		}
+		$heute = self::normalize_date( $heute );
+		if ( '' === $heute ) {
+			return false;
+		}
+		$diff = (int) floor( ( strtotime( $datum ) - strtotime( $heute ) ) / 86400 );
+		return $diff >= 0 && $diff <= $tage;
 	}
 
 	/**

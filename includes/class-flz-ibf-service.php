@@ -104,10 +104,96 @@ final class Flz_Ibf_Service {
 			Flz_Ibf_Mailer::zusage( $anmeldung, $fortbildung );
 		} elseif ( Flz_Ibf_Logic::STATUS_WARTELISTE === $status ) {
 			Flz_Ibf_Mailer::warteliste_info( $anmeldung, $fortbildung );
-		} elseif ( Flz_Ibf_Logic::STATUS_ABGEMELDET === $status ) {
+		} elseif ( Flz_Ibf_Logic::STATUS_ABGEMELDET === $status || Flz_Ibf_Logic::STATUS_KRANK === $status ) {
+			// Abmeldung und krank-Entfernung lösen beide den Nachrücker aus.
 			$code = self::handle_nachruecker( $fortbildung, $previous );
 		}
 		return array( 'ok' => true, 'code' => $code );
+	}
+
+	/**
+	 * Teilnehmer als krank entfernen: Status "krank", Hinweis als Notiz-Tag
+	 * (zusammen mit "krank"), Nachrücker-Flow wie bei Abmeldung.
+	 *
+	 * @return array{ok: bool, code: string}
+	 */
+	public static function set_krank( int $anmeldung_id, string $hinweis = '' ): array {
+		$anmeldung = Flz_Ibf_Store::get_anmeldung( $anmeldung_id );
+		if ( ! $anmeldung ) {
+			return array( 'ok' => false, 'code' => 'not_found' );
+		}
+		if ( ! Flz_Ibf_Logic::is_active_status( $anmeldung['status'] ) ) {
+			return array( 'ok' => false, 'code' => 'already' );
+		}
+		$tags = Flz_Ibf_Logic::notiz_tags( $anmeldung['notiz'] );
+		$tags[] = 'krank';
+		foreach ( Flz_Ibf_Logic::notiz_tags( $hinweis ) as $tag ) {
+			$tags[] = $tag;
+		}
+		$tags = array_values( array_unique( $tags ) );
+		Flz_Ibf_Store::update_anmeldung_meta( $anmeldung_id, Flz_Ibf_Store::META_NOTIZ, implode( ', ', $tags ) );
+		return self::set_status( $anmeldung_id, Flz_Ibf_Logic::STATUS_KRANK );
+	}
+
+	/**
+	 * Teilnehmerliste fixieren: Zeitstempel setzen und alle bestätigten
+	 * Teilnehmer per Mail informieren (mit Abmelde-Link).
+	 *
+	 * @return array{ok: bool, code: string, sent: int}
+	 */
+	public static function fixiere_liste( int $fortbildung_id ): array {
+		$fortbildung = Flz_Ibf_Store::get_fortbildung( $fortbildung_id );
+		if ( ! $fortbildung ) {
+			return array( 'ok' => false, 'code' => 'not_found', 'sent' => 0 );
+		}
+		Flz_Ibf_Store::update_fortbildung_meta( $fortbildung_id, Flz_Ibf_Store::FMETA_FIXIERT, current_time( 'mysql' ) );
+		$res  = Flz_Ibf_Store::query_anmeldungen(
+			$fortbildung_id,
+			array( 'status' => Flz_Ibf_Logic::STATUS_BESTAETIGT, 'per_page' => -1 )
+		);
+		$sent = 0;
+		foreach ( $res['items'] as $an ) {
+			if ( Flz_Ibf_Mailer::fixiert( $an, $fortbildung ) ) {
+				++$sent;
+			}
+		}
+		return array( 'ok' => true, 'code' => 'liste_fixiert', 'sent' => $sent );
+	}
+
+	/**
+	 * Cron-Job: Erinnerungs-Mail n Tage vor der Veranstaltung an alle
+	 * bestätigten Teilnehmer (einmalig pro Fortbildung, mit Abmelde-Link,
+	 * damit Warteliste nachrücken kann). n <= 0 deaktiviert.
+	 *
+	 * @return array{ok: bool, code: string, sent: int, fortbildungen: int}
+	 */
+	public static function erinnerung_cron(): array {
+		$tage = (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, 3 );
+		$out  = array( 'ok' => true, 'code' => 'ok', 'sent' => 0, 'fortbildungen' => 0 );
+		if ( $tage <= 0 ) {
+			return $out;
+		}
+		$heute = current_time( 'Y-m-d' );
+		foreach ( Flz_Ibf_Store::all_fortbildungen() as $fortbildung ) {
+			if ( '' !== $fortbildung['erinnerung_gesendet'] ) {
+				continue;
+			}
+			if ( ! Flz_Ibf_Logic::erinnerung_faellig( $fortbildung['datum'], $tage, $heute ) ) {
+				continue;
+			}
+			$res = Flz_Ibf_Store::query_anmeldungen(
+				$fortbildung['id'],
+				array( 'status' => Flz_Ibf_Logic::STATUS_BESTAETIGT, 'per_page' => -1 )
+			);
+			foreach ( $res['items'] as $an ) {
+				if ( Flz_Ibf_Mailer::erinnerung( $an, $fortbildung ) ) {
+					++$out['sent'];
+				}
+			}
+			Flz_Ibf_Store::update_fortbildung_meta( $fortbildung['id'], Flz_Ibf_Store::FMETA_ERINNERUNG, $heute );
+			++$out['fortbildungen'];
+		}
+		return $out;
 	}
 
 	/**

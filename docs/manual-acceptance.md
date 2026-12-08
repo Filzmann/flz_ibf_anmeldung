@@ -47,6 +47,34 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
   Person ergibt `nachruecker_vorgeschlagen` (älteste Warteliste markiert,
   Status bleibt `warteliste`), Counts und CSV-Export (BOM, Semikolon,
   Zusatzfeld-Spalte, kein Token im Export) korrekt.
+- Mail-Templates: Einstellungen speichern Betreff+Text pro Mailtyp
+  (eingang, zusage, warteliste, platz_frei, fixiert, erinnerung) mit
+  Platzhaltern (`{name} {email} {fortbildung} {datum} {uhrzeit} {ort}
+  {zielgruppe} {anmeldeschluss} {kapazitaet} {abmelde_link} {blogname}`);
+  leer = Default. DDEV: Override `Zusage {fortbildung} am {datum} in {ort}`
+  wird zu „Zusage Verify-Subj am 2026-12-13 in Raum 42“ ersetzt (Betreff
+  und Text); Default-Texte greifen ohne Option (Smoke-Tests).
+- Fixierung + Erinnerung: DDEV `fixiere_liste()` setzt `_flz_ibf_fixiert`
+  und mailt alle bestätigten (Subject „Teilnehmerliste fixiert: …“, mit
+  Abmelde-Link). `erinnerung_cron()` (WP-Cron täglich,
+  `flz_ibf_erinnerung_cron`, bei Aktivierung geplant) sendet bei
+  `flz_ibf_erinnerung_tage=3` und Datum heute+2 einmalig an bestätigte
+  (mit Abmelde-Button/Link), zweiter Lauf sendet nicht erneut
+  (`_flz_ibf_erinnerung_gesendet`), vergangene Events und n=0 senden nie.
+  Abmeldung über den Link löst den bestehenden Nachrücker-Flow aus
+  (Warteliste wird informiert, Verwaltung bestätigt).
+- Krank-Status: `set_krank($id, 'Grippe')` setzt Status `krank`, Notiz
+  „krank, Grippe“, schlägt bei bestätigter Person den ältesten Wartelisten-
+  Eintrag als Nachrücker vor (Info-Mail „Frei gewordener Platz“); krank
+  zählt nicht als aktiv (erneute Anmeldung derselben E-Mail erlaubt) und
+  erscheint in Counts/Views/CSV. Admin: Row-Aktion „Als krank entfernen“
+  (JS-Prompt für optionalen Hinweis) und Bulk-Aktion „krank“, jeweils mit
+  Cap+Nonce; ohne Nonce keine Statusänderung (Smoke-Tests + DDEV).
+- Teilnehmerliste (Druck): `admin-post.php?action=flz_ibf_teilnehmerliste`
+  (Cap `ibf_verwaltung` + Nonce) rendert nur bestätigte Teilnehmer mit
+  Unterschrifts-Spalte und Signaturblock (Datum/Veranstaltungsleitung);
+  Link auf der Anmeldeseite neben CSV-Export. DDEV-Render geprüft;
+  ohne Cap/Nonce `wp_die` (Smoke-Tests).
 - Regression „Anmeldungen auf der Warteliste verschwinden spurlos“:
   Anmeldungen ohne einzelne Meta-Zeile (Altbestand ohne
   `_flz_ibf_notiz`) wurden von den EXISTS-Sortier-Clauseln der

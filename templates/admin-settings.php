@@ -1,9 +1,11 @@
 <?php
 /**
- * Einstellungsseite: Absender für E-Mails.
+ * Einstellungsseite: Absender, Erinnerungstage und Mail-Templates.
  *
  * @var string $sender_name
  * @var string $sender_email
+ * @var int    $erinnerung_tage
+ * @var array  $templates  key => array(label, subject, body, default)
  * @var string $form_action
  *
  * @package flz_ibf_anmeldung
@@ -16,6 +18,7 @@ defined( 'ABSPATH' ) || exit;
 	<form method="post" action="<?php echo esc_url( $form_action ); ?>">
 		<input type="hidden" name="flz_ibf_settings_save" value="1" />
 		<?php wp_nonce_field( Flz_Ibf_Settings::NONCE_SAVE, '_wpnonce_save' ); ?>
+		<h2><?php esc_html_e( 'Absender', 'flz_ibf_anmeldung' ); ?></h2>
 		<table class="form-table" role="presentation">
 			<tr>
 				<th scope="row"><label for="flz_ibf_absender_name"><?php esc_html_e( 'Absender-Name für E-Mails', 'flz_ibf_anmeldung' ); ?></label></th>
@@ -26,6 +29,38 @@ defined( 'ABSPATH' ) || exit;
 				<td><input type="email" id="flz_ibf_absender_email" name="<?php echo esc_attr( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ); ?>" value="<?php echo esc_attr( $sender_email ); ?>" class="regular-text" /></td>
 			</tr>
 		</table>
+
+		<h2><?php esc_html_e( 'Erinnerungs-Mail', 'flz_ibf_anmeldung' ); ?></h2>
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="flz_ibf_erinnerung_tage"><?php esc_html_e( 'Erinnerung n Tage vor der Veranstaltung senden', 'flz_ibf_anmeldung' ); ?></label></th>
+				<td>
+					<input type="number" id="flz_ibf_erinnerung_tage" name="<?php echo esc_attr( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ); ?>" value="<?php echo esc_attr( (string) $erinnerung_tage ); ?>" min="0" max="30" step="1" />
+					<p class="description"><?php esc_html_e( '0 = deaktiviert. Die Mail geht einmalig an alle bestätigten Teilnehmer und enthält einen Link zum Selbst-Abmelden (damit die Warteliste nachrücken kann). Versand über WP-Cron (täglich).', 'flz_ibf_anmeldung' ); ?></p>
+				</td>
+			</tr>
+		</table>
+
+		<h2><?php esc_html_e( 'E-Mail-Templates', 'flz_ibf_anmeldung' ); ?></h2>
+		<p class="description">
+			<?php esc_html_e( 'Leer lassen = Standardtext. Verfügbare Platzhalter:', 'flz_ibf_anmeldung' ); ?>
+			<code>{blogname} {name} {email} {fortbildung} {datum} {uhrzeit} {ort} {zielgruppe} {anmeldeschluss} {kapazitaet} {abmelde_link}</code>
+		</p>
+		<?php foreach ( $templates as $key => $tpl ) : ?>
+			<h3><?php echo esc_html( $tpl['label'] ); ?></h3>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><label for="<?php echo esc_attr( Flz_Ibf_Mailer::option_subject( $key ) ); ?>"><?php esc_html_e( 'Betreff', 'flz_ibf_anmeldung' ); ?></label></th>
+					<td><input type="text" id="<?php echo esc_attr( Flz_Ibf_Mailer::option_subject( $key ) ); ?>" name="<?php echo esc_attr( Flz_Ibf_Mailer::option_subject( $key ) ); ?>" value="<?php echo esc_attr( $tpl['subject'] ); ?>" class="large-text" /></td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="<?php echo esc_attr( Flz_Ibf_Mailer::option_body( $key ) ); ?>"><?php esc_html_e( 'Text', 'flz_ibf_anmeldung' ); ?></label></th>
+					<td>
+						<textarea id="<?php echo esc_attr( Flz_Ibf_Mailer::option_body( $key ) ); ?>" name="<?php echo esc_attr( Flz_Ibf_Mailer::option_body( $key ) ); ?>" rows="8" class="large-text code" placeholder="<?php echo esc_attr( $tpl['default'] ); ?>"><?php echo esc_textarea( $tpl['body'] ); ?></textarea>
+					</td>
+				</tr>
+			</table>
+		<?php endforeach; ?>
 		<?php submit_button( __( 'Einstellungen speichern', 'flz_ibf_anmeldung' ) ); ?>
 	</form>
 </div>

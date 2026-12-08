@@ -6,6 +6,29 @@ ergänzt.
 
 ## Unreleased
 
+- Feature: konfigurierbare Mail-Templates für alle Mailtypen (eingang,
+  zusage, warteliste, platz_frei, fixiert, erinnerung) — Betreff und Text
+  je Typ auf der Einstellungsseite (ibf_verwaltung + Nonce), leer = Default;
+  Platzhalter `{blogname} {name} {email} {fortbildung} {datum} {uhrzeit}
+  {ort} {zielgruppe} {anmeldeschluss} {kapazitaet} {abmelde_link}` werden
+  in Betreff und Text ersetzt.
+- Feature: Teilnehmerliste fixieren — Aktion auf der Anmeldeseite setzt
+  `_flz_ibf_fixiert` und mailt allen bestätigten Teilnehmern die
+  Fixierungs-Mail (mit Abmelde-Link).
+- Feature: Erinnerungs-Mail n Tage vor der Veranstaltung
+  (Option `flz_ibf_erinnerung_tage`, 0 = aus, max. 30) über WP-Cron
+  (`flz_ibf_erinnerung_cron`, täglich, bei Aktivierung geplant): einmalig
+  pro Fortbildung an alle bestätigten, mit Abmelde-Button/Link; eine
+  Selbst-Abmeldung darüber löst den bestehenden Nachrücker-Flow aus
+  (Warteliste wird informiert, Verwaltung bestätigt manuell).
+- Feature: Status `krank` — Row-/Bulk-Aktion „Als krank entfernen“
+  (optionaler Hinweis als Notiz-Tag, JS-Prompt), löst bei bestätigten
+  Personen den Nachrücker aus, zählt nicht als aktiv (erneute Anmeldung
+  derselben E-Mail möglich), erscheint in Counts/Views/CSV.
+- Feature: druckbare Teilnehmerliste (nur bestätigte) mit
+  Unterschriftsfeld je Zeile und Signaturblock — admin-post
+  `flz_ibf_teilnehmerliste` mit Capability + Nonce, Link auf der
+  Anmeldeseite.
 - Fix: Anmeldungsliste (`Flz_Ibf_Store::query_anmeldungen()`) blendete
   Anmeldungen ohne einzelne Meta-Zeilen (z. B. Altbestand ohne
   `_flz_ibf_notiz`) über EXISTS-Sortier-Clauseln per INNER JOIN aus der

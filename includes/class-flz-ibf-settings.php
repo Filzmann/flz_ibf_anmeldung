@@ -58,6 +58,20 @@ final class Flz_Ibf_Settings {
 		$email = isset( $_POST[ Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Mailer::OPTION_SENDER_EMAIL ] ) : '';
 		update_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, self::sanitize_name( $name ) );
 		update_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL, self::sanitize_email( $email ) );
+
+		// Erinnerungs-Mail: n Tage vor Veranstaltung (0 = aus, max. 30).
+		$tage_raw = isset( $_POST[ Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE ] ) : '';
+		$tage     = (int) $tage_raw;
+		$tage     = max( 0, min( 30, $tage ) );
+		update_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, $tage );
+
+		// Mail-Templates (Betreff + Text je Mailtyp; leer = Default).
+		foreach ( Flz_Ibf_Mailer::mail_types() as $key ) {
+			$subj = isset( $_POST[ Flz_Ibf_Mailer::option_subject( $key ) ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Mailer::option_subject( $key ) ] ) : '';
+			$body = isset( $_POST[ Flz_Ibf_Mailer::option_body( $key ) ] ) ? (string) wp_unslash( $_POST[ Flz_Ibf_Mailer::option_body( $key ) ] ) : '';
+			update_option( Flz_Ibf_Mailer::option_subject( $key ), Flz_Ibf_Logic::clean_text( $subj ) );
+			update_option( Flz_Ibf_Mailer::option_body( $key ), self::sanitize_template_body( $body ) );
+		}
 		$url = add_query_arg(
 			array(
 				'post_type'        => Flz_Ibf_Store::CPT_FORTBILDUNG,
@@ -91,10 +105,66 @@ final class Flz_Ibf_Settings {
 				'default'           => '',
 			)
 		);
+		register_setting(
+			'flz_ibf_settings',
+			Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE,
+			array(
+				'type'              => 'integer',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_tage' ),
+				'default'           => 3,
+			)
+		);
+		foreach ( Flz_Ibf_Mailer::mail_types() as $key ) {
+			register_setting(
+				'flz_ibf_settings',
+				Flz_Ibf_Mailer::option_subject( $key ),
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_name' ),
+					'default'           => '',
+				)
+			);
+			register_setting(
+				'flz_ibf_settings',
+				Flz_Ibf_Mailer::option_body( $key ),
+				array(
+					'type'              => 'string',
+					'sanitize_callback' => array( __CLASS__, 'sanitize_template_body' ),
+					'default'           => '',
+				)
+			);
+		}
+	}
+
+	public static function sanitize_tage( $value ): int {
+		return max( 0, min( 30, (int) $value ) );
+	}
+
+	/**
+	 * Template-Text: Tags entfernen, Zeilenumbrüche erhalten, Länge begrenzen.
+	 */
+	public static function sanitize_template_body( $value ): string {
+		$value = sanitize_textarea_field( (string) $value );
+		return mb_substr( $value, 0, 5000 );
 	}
 
 	public static function sanitize_name( $value ): string {
 		return Flz_Ibf_Logic::clean_text( (string) $value );
+	}
+
+	/**
+	 * Anzeige-Label eines Mailtyps auf der Einstellungsseite.
+	 */
+	public static function mail_type_label( string $key ): string {
+		$labels = array(
+			Flz_Ibf_Mailer::MAIL_EINGANG    => __( 'Eingangsbestätigung (nach Anmeldung)', 'flz_ibf_anmeldung' ),
+			Flz_Ibf_Mailer::MAIL_ZUSAGE     => __( 'Zusage (nach Bestätigung)', 'flz_ibf_anmeldung' ),
+			Flz_Ibf_Mailer::MAIL_WARTELISTE => __( 'Wartelisten-Info', 'flz_ibf_anmeldung' ),
+			Flz_Ibf_Mailer::MAIL_PLATZ_FREI => __( 'Info: Platz frei (Nachrücker)', 'flz_ibf_anmeldung' ),
+			Flz_Ibf_Mailer::MAIL_FIXIERT    => __( 'Teilnehmerliste fixiert', 'flz_ibf_anmeldung' ),
+			Flz_Ibf_Mailer::MAIL_ERINNERUNG => __( 'Erinnerung n Tage vor Veranstaltung', 'flz_ibf_anmeldung' ),
+		);
+		return $labels[ $key ] ?? $key;
 	}
 
 	public static function sanitize_email( $value ): string {
@@ -126,16 +196,24 @@ final class Flz_Ibf_Settings {
 		if ( ! empty( $_GET['flz_ibf_updated'] ) ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Einstellungen gespeichert.', 'flz_ibf_anmeldung' ) . '</p></div>';
 		}
-		$vars = array(
-			'sender_name'  => (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, '' ),
-			'sender_email' => (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL, '' ),
-			'form_action'  => add_query_arg(
-				array(
-					'post_type' => Flz_Ibf_Store::CPT_FORTBILDUNG,
-					'page'      => self::PAGE_SLUG,
-				),
-				admin_url( 'edit.php' )
+		$templates = array();
+		foreach ( Flz_Ibf_Mailer::mail_types() as $key ) {
+			$templates[ $key ] = array(
+				'label'   => self::mail_type_label( $key ),
+				'subject' => (string) get_option( Flz_Ibf_Mailer::option_subject( $key ), '' ),
+				'body'    => (string) get_option( Flz_Ibf_Mailer::option_body( $key ), '' ),
+				'default' => Flz_Ibf_Mailer::default_body( $key ),
+			);
+		}
+		$sender_name      = (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_NAME, '' );
+		$sender_email     = (string) get_option( Flz_Ibf_Mailer::OPTION_SENDER_EMAIL, '' );
+		$erinnerung_tage  = (int) get_option( Flz_Ibf_Mailer::OPTION_ERINNERUNG_TAGE, 3 );
+		$form_action      = add_query_arg(
+			array(
+				'post_type' => Flz_Ibf_Store::CPT_FORTBILDUNG,
+				'page'      => self::PAGE_SLUG,
 			),
+			admin_url( 'edit.php' )
 		);
 		include FLZ_IBF_ANMELDUNG_DIR . 'templates/admin-settings.php';
 	}

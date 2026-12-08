@@ -32,9 +32,12 @@ require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-settings.php';
 require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-frontend.php';
 require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-admin.php';
 require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-privacy.php';
+require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-cron.php';
 require_once FLZ_IBF_ANMELDUNG_DIR . 'includes/class-flz-ibf-plugin.php';
 
 register_activation_hook( __FILE__, array( 'Flz_Ibf_Capabilities', 'activate' ) );
+register_activation_hook( __FILE__, array( 'Flz_Ibf_Cron', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'Flz_Ibf_Capabilities', 'deactivate' ) );
+register_deactivation_hook( __FILE__, array( 'Flz_Ibf_Cron', 'deactivate' ) );
 
 add_action( 'plugins_loaded', array( 'Flz_Ibf_Plugin', 'boot' ) );

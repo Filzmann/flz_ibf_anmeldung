@@ -18,6 +18,7 @@ final class Flz_Ibf_Admin {
 	const NONCE_ADMIN = 'flz_ibf_admin';
 	const NONCE_CSV   = 'flz_ibf_csv_export';
 	const NONCE_META  = 'flz_ibf_meta_box';
+	const NONCE_LISTE = 'flz_ibf_teilnehmerliste';
 
 	/**
 	 * Hooks registrieren.
@@ -28,6 +29,7 @@ final class Flz_Ibf_Admin {
 		add_action( 'save_post_' . Flz_Ibf_Store::CPT_FORTBILDUNG, array( __CLASS__, 'save_fortbildung' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_actions' ) );
 		add_action( 'admin_post_flz_ibf_csv_export', array( __CLASS__, 'handle_csv_export' ) );
+		add_action( 'admin_post_flz_ibf_teilnehmerliste', array( __CLASS__, 'handle_teilnehmerliste' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'notices' ) );
 		add_filter( 'map_meta_cap', array( 'Flz_Ibf_Capabilities', 'map_meta_cap' ), 10, 4 );
@@ -121,6 +123,26 @@ final class Flz_Ibf_Admin {
 			),
 			self::NONCE_CSV
 		);
+		$liste_url    = wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'      => 'flz_ibf_teilnehmerliste',
+					'fortbildung' => $fortbildung_id,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			self::NONCE_LISTE
+		);
+		$fixieren_url = wp_nonce_url(
+			add_query_arg(
+				array(
+					'flz_ibf_aktion' => 'fixieren',
+					'fortbildung'    => $fortbildung_id,
+				),
+				admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG . '&page=' . self::PAGE )
+			),
+			self::NONCE_ADMIN
+		);
 		include FLZ_IBF_ANMELDUNG_DIR . 'templates/admin-registrations.php';
 	}
 
@@ -174,7 +196,7 @@ final class Flz_Ibf_Admin {
 			if ( '-1' === $action || '' === $action ) {
 				$action = isset( $_POST['action2'] ) ? (string) $_POST['action2'] : '';
 			}
-			if ( in_array( $action, array( 'bestaetigen', 'warteliste', 'abmelden' ), true ) ) {
+			if ( in_array( $action, array( 'bestaetigen', 'warteliste', 'abmelden', 'krank' ), true ) ) {
 				$result = self::handle_bulk_action();
 				self::redirect_back( $result['code'], $result );
 				return;
@@ -210,6 +232,7 @@ final class Flz_Ibf_Admin {
 			'bestaetigen' => Flz_Ibf_Logic::STATUS_BESTAETIGT,
 			'warteliste'  => Flz_Ibf_Logic::STATUS_WARTELISTE,
 			'abmelden'    => Flz_Ibf_Logic::STATUS_ABGEMELDET,
+			'krank'       => Flz_Ibf_Logic::STATUS_KRANK,
 		);
 		if ( ! isset( $map[ $action ] ) ) {
 			return array( 'ok' => false, 'code' => 'invalid_action', 'changed' => 0, 'rejected' => 0 );
@@ -221,7 +244,11 @@ final class Flz_Ibf_Admin {
 			if ( ! $id ) {
 				continue;
 			}
-			$result = Flz_Ibf_Service::set_status( $id, $map[ $action ] );
+			if ( 'krank' === $action ) {
+				$result = Flz_Ibf_Service::set_krank( $id );
+			} else {
+				$result = Flz_Ibf_Service::set_status( $id, $map[ $action ] );
+			}
 			if ( $result['ok'] ) {
 				++$changed;
 			} else {
@@ -250,7 +277,19 @@ final class Flz_Ibf_Admin {
 		}
 		$aktion = sanitize_key( (string) wp_unslash( $_GET['flz_ibf_aktion'] ?? '' ) );
 		$id     = absint( $_GET['anmeldung'] ?? 0 );
-		$map    = array(
+		// Fixierung der Teilnehmerliste (Aktion auf der Listenseite, ohne einzelne Anmeldung).
+		if ( 'fixieren' === $aktion ) {
+			$fortbildung_id = absint( $_GET['fortbildung'] ?? 0 );
+			return Flz_Ibf_Service::fixiere_liste( $fortbildung_id );
+		}
+		if ( 'krank' === $aktion ) {
+			if ( ! $id ) {
+				return array( 'ok' => false, 'code' => 'invalid_action' );
+			}
+			$hinweis = isset( $_GET['flz_ibf_hinweis'] ) ? Flz_Ibf_Logic::clean_text( (string) wp_unslash( $_GET['flz_ibf_hinweis'] ) ) : '';
+			return Flz_Ibf_Service::set_krank( $id, $hinweis );
+		}
+		$map = array(
 			'bestaetigen' => Flz_Ibf_Logic::STATUS_BESTAETIGT,
 			'warteliste'  => Flz_Ibf_Logic::STATUS_WARTELISTE,
 			'abmelden'    => Flz_Ibf_Logic::STATUS_ABGEMELDET,
@@ -316,6 +355,56 @@ final class Flz_Ibf_Admin {
 	}
 
 	/**
+	 * Teilnehmerliste (Druckansicht) über admin-post: Capability + Nonce,
+	 * gibt ein eigenständiges HTML-Dokument mit Unterschriftsfeld aus.
+	 */
+	public static function handle_teilnehmerliste(): void {
+		if ( ! current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
+			wp_die( esc_html__( 'Keine Berechtigung.', 'flz_ibf_anmeldung' ) );
+		}
+		$nonce = isset( $_GET['_wpnonce'] ) ? (string) wp_unslash( $_GET['_wpnonce'] ) : '';
+		if ( ! wp_verify_nonce( $nonce, self::NONCE_LISTE ) ) {
+			wp_die( esc_html__( 'Ungültiger Nonce.', 'flz_ibf_anmeldung' ) );
+		}
+		$fortbildung_id = absint( $_GET['fortbildung'] ?? 0 );
+		if ( ! Flz_Ibf_Store::get_fortbildung( $fortbildung_id ) ) {
+			wp_die( esc_html__( 'Fortbildung nicht gefunden.', 'flz_ibf_anmeldung' ) );
+		}
+		if ( ! headers_sent() ) {
+			header( 'Content-Type: text/html; charset=utf-8' );
+		}
+		echo self::render_teilnehmerliste( $fortbildung_id );
+		if ( ! defined( 'FLZ_IBF_TESTS' ) ) {
+			exit;
+		}
+	}
+
+	/**
+	 * Druckansicht der Teilnehmerliste (nur bestätigte) mit Unterschriftsfeld.
+	 *
+	 * @return string Vollständiges HTML-Dokument.
+	 */
+	public static function render_teilnehmerliste( int $fortbildung_id ): string {
+		$fortbildung = Flz_Ibf_Store::get_fortbildung( $fortbildung_id );
+		if ( ! $fortbildung ) {
+			return '';
+		}
+		$res   = Flz_Ibf_Store::query_anmeldungen(
+			$fortbildung_id,
+			array(
+				'status'   => Flz_Ibf_Logic::STATUS_BESTAETIGT,
+				'per_page' => -1,
+				'orderby'  => 'name',
+				'order'    => 'ASC',
+			)
+		);
+		$teilnehmer = $res['items'];
+		ob_start();
+		include FLZ_IBF_ANMELDUNG_DIR . 'templates/teilnehmerliste.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Zurück zur Liste redirecten mit Meldungs-Code.
 	 */
 	private static function redirect_back( string $code, array $result = array() ): void {
@@ -356,6 +445,7 @@ final class Flz_Ibf_Admin {
 			'invalid_action'       => array( 'error', __( 'Unbekannte Aktion.', 'flz_ibf_anmeldung' ) ),
 			'not_found'            => array( 'error', __( 'Anmeldung nicht gefunden.', 'flz_ibf_anmeldung' ) ),
 			'nachruecker_vorgeschlagen' => array( 'updated', __( 'Abmeldung erfasst. Ein Nachrücker wurde vorgeschlagen und per E-Mail informiert.', 'flz_ibf_anmeldung' ) ),
+			'liste_fixiert'          => array( 'updated', __( 'Teilnehmerliste fixiert. Die bestätigten Teilnehmer wurden per E-Mail informiert.', 'flz_ibf_anmeldung' ) ),
 		);
 		list( $class, $text ) = $map[ $code ] ?? array( 'updated', __( 'Aktion ausgeführt.', 'flz_ibf_anmeldung' ) );
 		if ( $changed > 0 || $rejected > 0 ) {

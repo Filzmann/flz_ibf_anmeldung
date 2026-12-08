@@ -67,6 +67,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			'bestaetigen' => __( 'Bestätigen', 'flz_ibf_anmeldung' ),
 			'warteliste'  => __( 'Auf Warteliste setzen', 'flz_ibf_anmeldung' ),
 			'abmelden'    => __( 'Abmelden', 'flz_ibf_anmeldung' ),
+			'krank'       => __( 'Als krank entfernen', 'flz_ibf_anmeldung' ),
 		);
 	}
 
@@ -125,7 +126,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 	public function column_name( $item ): string {
 		$actions = array();
 		$base    = admin_url( 'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG . '&page=' . Flz_Ibf_Admin::PAGE . '&fortbildung=' . $this->fortbildung_id );
-		foreach ( array( 'bestaetigen', 'warteliste', 'abmelden' ) as $aktion ) {
+		foreach ( array( 'bestaetigen', 'warteliste', 'abmelden', 'krank' ) as $aktion ) {
 			$url = wp_nonce_url(
 				add_query_arg(
 					array(
@@ -140,8 +141,10 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 				'bestaetigen' => __( 'Bestätigen', 'flz_ibf_anmeldung' ),
 				'warteliste'  => __( 'Warteliste', 'flz_ibf_anmeldung' ),
 				'abmelden'    => __( 'Abmelden', 'flz_ibf_anmeldung' ),
+				'krank'       => __( 'Als krank entfernen', 'flz_ibf_anmeldung' ),
 			) [ $aktion ];
-			$actions[ $aktion ] = sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html( $label ) );
+			$extra = 'krank' === $aktion ? ' class="flz-ibf-aktion-krank"' : '';
+			$actions[ $aktion ] = sprintf( '<a href="%s"%s>%s</a>', esc_url( $url ), $extra, esc_html( $label ) );
 		}
 		$nachrueck = '' !== (string) $item['nachrueck']
 			? ' <span class="flz-ibf-badge">' . esc_html__( 'Nachrücker vorgeschlagen', 'flz_ibf_anmeldung' ) . '</span>'
@@ -163,6 +166,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			'angemeldet' => __( 'angemeldet', 'flz_ibf_anmeldung' ),
 			'bestaetigt' => __( 'bestätigt', 'flz_ibf_anmeldung' ),
 			'warteliste' => __( 'warteliste', 'flz_ibf_anmeldung' ),
+			'krank'      => __( 'krank', 'flz_ibf_anmeldung' ),
 			'abgemeldet' => __( 'abgemeldet', 'flz_ibf_anmeldung' ),
 		);
 		$label = $labels[ $item['status'] ] ?? $item['status'];
