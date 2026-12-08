@@ -10,20 +10,64 @@ Echtdaten.
 
 | Feld | Eintrag |
 |---|---|
-| Datum / Prüfer*in | |
-| Umgebung / WordPress / PHP | |
-| Plugin-Version / vollständiger Git-Commit | |
-| Artefaktname / SHA-256 | |
-| Neutrale Testseite | |
+| Datum / Prüfer*in | 08.12.2026 / Agent (automatisierte DDEV-Nachweise; manuelle Fachabnahme steht noch aus) |
+| Umgebung / WordPress / PHP | DDEV tagore-local, WordPress 7.1.4, PHP 8.3.21, MariaDB 10.11 |
+| Plugin-Version / vollständiger Git-Commit | 0.1.0 / `76956dec0c613caaace6aca92acaab2b6723022e` |
+| Artefaktname / SHA-256 | noch nicht gebaut (Release-Gate blockiert) |
+| Neutrale Testseite | Seite mit `[ibf_anmeldung id="<id>"]`, neutrale Testdaten (anna@schule.test u. a.), nach dem Lauf gelöscht |
 
 ## Automatisierte Nachweise
 
 | Nachweis | Kommando / Lauf | Ergebnis / Beleg |
 |---|---|---|
-| PR-/`main`-CI / PHP 8.1 und 8.5 | Workflow-Lauf / vollständiger Commit | |
-| PHP-Syntax und Smoke-Tests | `./scripts/check-fast` | |
-| PHP-Line-Coverage / Baseline / Ziel 85 % | | |
-| Reproduzierbarkeit und Archivinhalt | | |
+| PR-/`main`-CI / PHP 8.1 und 8.5 | Workflow-Lauf / vollständiger Commit | noch nicht belegt (Phase 0, ci_gate=pending) |
+| PHP-Syntax und Smoke-Tests | `./scripts/check-fast` | grün (php -l, 3 Smoke-Dateien, diff --check) |
+| PHP-Line-Coverage / Baseline / Ziel 85 % | noch nicht gemessen (Phase 0, baseline=pending) | |
+| Reproduzierbarkeit und Archivinhalt | noch nicht gebaut (release_gate=blocked) | |
+
+### Automatisierter DDEV-Integrationsnachweis vom 08. Dezember 2026
+
+Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
+`tagore-local` (Symlink `wp-content/plugins/flz_ibf_anmeldung` geprüft).
+
+- `ddev wp plugin list`: `flz_ibf_anmeldung active 0.1.0`; Rolle
+  `ibf_verwalter` vorhanden; Administrator besitzt `ibf_verwaltung`;
+  CPTs `ibf_fortbildung` (public) und `ibf_anmeldung` (nicht public)
+  registriert; Shortcode `[ibf_anmeldung]` und Block `flz-ibf/anmeldung`
+  registriert.
+- Frontend HTTP 200: Testseite mit Shortcode zeigt Formular mit Nonce,
+  Pflichtfeldern Name/E-Mail und Zusatzfeld `felder[organisationseinheit]`.
+  Nach Setzen des Anmeldeschlusses auf gestern: kein Formular mehr, Info
+  „ist geschlossen (Anmeldeschluss: …)“.
+- Service in echter WP-Instanz (`ddev wp eval-file`): Anmeldung ok
+  (Status `angemeldet`, Token vergeben), Dublette gleicher E-Mail
+  (case-insensitive) abgelehnt, 3 Anmeldungen trotz Kapazität 2 angenommen
+  (kein Platzlimit), Bestätigen 2x ok / 3. abgelehnt mit
+  `kapazitaet_erreicht`, Warteliste ok, Token-Abmeldung einer bestätigten
+  Person ergibt `nachruecker_vorgeschlagen` (älteste Warteliste markiert,
+  Status bleibt `warteliste`), Counts und CSV-Export (BOM, Semikolon,
+  Zusatzfeld-Spalte, kein Token im Export) korrekt.
+- Formular-Handler (`Flz_Ibf_Frontend::handle_submit_request()`): gültiger
+  Nonce ok, falscher Nonce `bad_nonce`, Honeypot `honeypot`, nach
+  Anmeldeschluss `closed`; Redirect enthält `flz_ibf_msg=<code>`.
+- Mailer: `pre_wp_mail`-Capture zeigt Eingangsbestätigung (mit Hinweis auf
+  Anmeldeschluss und Abmeldelink mit Token) und Zusage nach Bestätigung
+  mit korrektem Empfänger/Betreff. Tatsächlicher SMTP-Versand in dieser
+  DDEV-Instanz schlägt fehl (`wp_mail()` liefert `false`, auch mit
+  deaktiviertem Plugin — ursächlich ist die Container-Mail-Infrastruktur,
+  nicht das Plugin; Roh-`sendmail` an Mailpit funktioniert).
+- Admin-Seite als Administrator: rendert Tabelle mit Anmeldungen,
+  Kapazitätsanzeige, CSV-Export-Link, Bulk-Aktionen, Nachrücker-Hinweis,
+  Status-Badges; Picker ohne `fortbildung`-Parameter rendert Übersicht.
+  Editor ohne `ibf_verwaltung`: Seite wird verweigert (`wp_die`) und
+  `user_can(editor, edit_post, <fortbildung>)` ist nein (map_meta_cap).
+- Bekannte Umgebungsbefunde (nicht durch dieses Plugin verursacht):
+  `wp-admin/admin-post.php` liefert HTTP 500 wegen „Cannot redeclare
+  flzest_local_appointment_timestamp()“ aus `flz_elternsprechtag`
+  (Doppel-Include über Symlink/Realpath) — auch bei Dummy-Action ohne
+  dieses Plugin; `wp_mail()` liefert `false` (siehe oben).
+- Testdaten (Fortbildung, Seite, Anmeldungen, Probe-User) wurden nach dem
+  Lauf entfernt; Plugin bleibt aktiv.
 
 ## Manuelle Prüffälle
 
