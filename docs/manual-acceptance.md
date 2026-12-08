@@ -47,6 +47,16 @@ Commit `76956dec0c613caaace6aca92acaab2b6723022e`, Plugin aktiv in
   Person ergibt `nachruecker_vorgeschlagen` (älteste Warteliste markiert,
   Status bleibt `warteliste`), Counts und CSV-Export (BOM, Semikolon,
   Zusatzfeld-Spalte, kein Token im Export) korrekt.
+- Regression „Anmeldungen auf der Warteliste verschwinden spurlos“:
+  Anmeldungen ohne einzelne Meta-Zeile (Altbestand ohne
+  `_flz_ibf_notiz`) wurden von den EXISTS-Sortier-Clauseln der
+  Admin-Liste per INNER JOIN aus der Tabelle ausgeblendet, während
+  `counts()` sie mitzählte. Fix: `query_anmeldungen()` sortiert und
+  paginiert in PHP, die Meta-Query enthält nur noch echte Filter.
+  DDEV-Verifikation (Fortbildung 42468): Warteliste-Ansicht zeigt alle
+  3 warteliste (inkl. Altbestand simonbeyer79@gmail.com), „Alle“ 4,
+  Counts konsistent, abgemeldete im Warteliste-Tab korrekt ausgeblendet;
+  Regressionstest in `tests/service-smoke.php`.
 - Formular-Handler (`Flz_Ibf_Frontend::handle_submit_request()`): gültiger
   Nonce ok, falscher Nonce `bad_nonce`, Honeypot `honeypot`, nach
   Anmeldeschluss `closed`; Redirect enthält `flz_ibf_msg=<code>`.

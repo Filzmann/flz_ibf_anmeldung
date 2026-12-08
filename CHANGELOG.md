@@ -6,6 +6,14 @@ ergänzt.
 
 ## Unreleased
 
+- Fix: Anmeldungsliste (`Flz_Ibf_Store::query_anmeldungen()`) blendete
+  Anmeldungen ohne einzelne Meta-Zeilen (z. B. Altbestand ohne
+  `_flz_ibf_notiz`) über EXISTS-Sortier-Clauseln per INNER JOIN aus der
+  Admin-Tabelle aus, während die Status-Counts sie mitzählten
+  („Warteliste verschwinden spurlos“). Sortierung und Pagination laufen
+  jetzt in PHP; die Meta-Query enthält nur noch echte Filter (Status,
+  Notiz-LIKE, Zusatzfeld). Regressionstest in `tests/service-smoke.php`,
+  in DDEV gegen Fortbildung 42468 verifiziert.
 - Feature: interne Notiz pro Anmeldung (`_flz_ibf_notiz`, Tag-fähig,
   kommagetrennt, max. 500 Zeichen) — Eingabe in der Admin-Tabelle mit
   Tag-Badges beim Fokus (Datalist bestehender Tags + Standard-Vorschläge

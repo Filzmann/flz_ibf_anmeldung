@@ -289,58 +289,88 @@ final class Flz_Ibf_Store {
 				$meta_query[] = array( 'key' => self::feld_meta_key( (string) $key ), 'value' => (string) $value );
 			}
 		}
-		$orderby = (string) ( $args['orderby'] ?? 'date' );
-		$order   = strtoupper( (string) ( $args['order'] ?? 'ASC' ) ) === 'DESC' ? 'DESC' : 'ASC';
+		$orderby      = (string) ( $args['orderby'] ?? 'date' );
+		$order        = strtoupper( (string) ( $args['order'] ?? 'ASC' ) ) === 'DESC' ? 'DESC' : 'ASC';
+		$orderby_feld = (string) ( $args['orderby_feld'] ?? '' );
 
+		// Nur echte Filter als Meta-Query: Sortier-Clauseln als EXISTS würden in
+		// WP_Query INNER JOINs erzeugen und Anmeldungen ohne die jeweilige
+		// Meta-Zeile (z. B. Altbestand ohne Notiz) spurlos aus der Liste werfen.
 		$q_args = array(
 			'post_type'      => self::CPT_ANMELDUNG,
 			'post_status'    => 'publish',
-			'posts_per_page' => (int) ( $args['per_page'] ?? 20 ),
-			'paged'          => max( 1, (int) ( $args['paged'] ?? 1 ) ),
+			'posts_per_page' => -1,
+			'no_found_rows'  => true,
 			'meta_query'     => $meta_query,
-			'order'          => $order,
+			'orderby'        => 'date',
+			'order'          => 'ASC',
 		);
-
-		// Sortierung: Zusatzfeld über gespiegelte Meta, sonst benannte Clauses.
-		if ( ! empty( $args['orderby_feld'] ) ) {
-			$q_args['meta_key'] = self::feld_meta_key( (string) $args['orderby_feld'] );
-			$q_args['orderby']  = 'meta_value';
-		} else {
-			$meta_query['clause_prio']   = array( 'key' => self::META_PRIORITY, 'compare' => 'EXISTS' );
-			$meta_query['clause_email']  = array( 'key' => self::META_EMAIL, 'compare' => 'EXISTS' );
-			$meta_query['clause_status'] = array( 'key' => self::META_STATUS, 'compare' => 'EXISTS' );
-			$meta_query['clause_notiz']  = array( 'key' => self::META_NOTIZ, 'compare' => 'EXISTS' );
-			$q_args['meta_query'] = $meta_query;
-			$map = array(
-				'name'     => array( 'clause_email' => $order, 'date' => 'ASC' ),
-				'email'    => array( 'clause_email' => $order, 'date' => 'ASC' ),
-				'status'   => array( 'clause_status' => $order, 'date' => 'ASC' ),
-				'priority' => array( 'clause_prio' => $order, 'date' => 'ASC' ),
-				'notiz'    => array( 'clause_notiz' => $order, 'date' => 'ASC' ),
-				'created'  => 'date',
-				'date'     => 'date',
-			);
-			// name sortiert über post_title (Titel enthält "Name <email>")
-			if ( 'name' === $orderby ) {
-				$q_args['orderby'] = 'title';
-			} elseif ( isset( $map[ $orderby ] ) ) {
-				$q_args['orderby'] = $map[ $orderby ];
-			} else {
-				$q_args['orderby'] = 'date';
-			}
-		}
 		if ( ! empty( $args['search'] ) ) {
 			$q_args['s'] = (string) $args['search'];
 		}
 		$q     = new WP_Query( $q_args );
 		$items = array();
 		foreach ( $q->posts as $post ) {
-			$items[] = self::get_anmeldung( (int) $post->ID );
+			$an = self::get_anmeldung( (int) ( is_object( $post ) ? $post->ID : $post ) );
+			if ( null !== $an ) {
+				$items[] = $an;
+			}
+		}
+
+		// Sortierung in PHP: robust gegen fehlende Meta-Zeilen, unabhängig vom SQL-Join.
+		$dir = 'DESC' === $order ? -1 : 1;
+		usort(
+			$items,
+			static function ( $a, $b ) use ( $orderby, $dir, $orderby_feld ) {
+				if ( '' !== $orderby_feld ) {
+					$va  = $a['felder'][ $orderby_feld ] ?? '';
+					$vb  = $b['felder'][ $orderby_feld ] ?? '';
+					$cmp = strcasecmp( self::feld_sort_value( $va ), self::feld_sort_value( $vb ) );
+				} elseif ( 'name' === $orderby ) {
+					$cmp = strcasecmp( (string) $a['name'], (string) $b['name'] );
+				} elseif ( 'email' === $orderby ) {
+					$cmp = strcasecmp( (string) $a['email'], (string) $b['email'] );
+				} elseif ( 'status' === $orderby ) {
+					$cmp = strcmp( (string) $a['status'], (string) $b['status'] );
+				} elseif ( 'priority' === $orderby ) {
+					$cmp = (int) $a['priority'] <=> (int) $b['priority'];
+				} elseif ( 'notiz' === $orderby ) {
+					$cmp = strcasecmp( (string) $a['notiz'], (string) $b['notiz'] );
+				} else {
+					$cmp = strcmp( (string) $a['created'], (string) $b['created'] );
+				}
+				if ( 0 !== $cmp ) {
+					return $cmp * $dir;
+				}
+				// Tiebreak: älteste zuerst, dann ID (stabile Reihenfolge).
+				$cmp = strcmp( (string) $a['created'], (string) $b['created'] );
+				if ( 0 !== $cmp ) {
+					return $cmp;
+				}
+				return (int) $a['id'] <=> (int) $b['id'];
+			}
+		);
+
+		$total    = count( $items );
+		$per_page = (int) ( $args['per_page'] ?? 20 );
+		if ( $per_page > 0 ) {
+			$paged = max( 1, (int) ( $args['paged'] ?? 1 ) );
+			$items = array_slice( $items, ( $paged - 1 ) * $per_page, $per_page );
 		}
 		return array(
 			'items' => $items,
-			'total' => (int) $q->found_posts,
+			'total' => $total,
 		);
+	}
+
+	/**
+	 * Zusatzfeld-Wert für die Sortierung normalisieren (Checkbox bool → '1'/'').
+	 */
+	private static function feld_sort_value( $value ): string {
+		if ( is_bool( $value ) ) {
+			return $value ? '1' : '';
+		}
+		return (string) $value;
 	}
 
 	/**

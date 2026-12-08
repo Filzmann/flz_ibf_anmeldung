@@ -229,4 +229,32 @@ twp_test( 'Anmeldungsliste filtert nach Status und Zusatzfeld, sortiert nach Pri
 	ok( 2 === $counts['angemeldet'] && 1 === $counts['warteliste'], 'Counts pro Status' );
 } );
 
+/* --- Regression: Anmeldungen ohne einzelne Meta-Zeilen dürfen nicht verschwinden --- */
+twp_test( 'Anmeldung ohne Notiz-Meta (Altbestand) bleibt in Liste, Filter und Sortierung sichtbar', function () {
+	twp_reset();
+	$fb = make_fortbildung();
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'Alt', 'email' => 'alt@x.de', 'felder' => array( 'organisationseinheit' => 'Leitung' ) ) );
+	Flz_Ibf_Service::submit( array( 'fortbildung_id' => $fb, 'name' => 'Neu', 'email' => 'neu@x.de', 'felder' => array( 'organisationseinheit' => 'Sekretariat' ) ) );
+	$alt = null;
+	foreach ( Flz_Ibf_Store::get_anmeldungen( $fb ) as $a ) {
+		if ( 'alt@x.de' === $a['email'] ) { $alt = $a; }
+	}
+	// Altbestand aus der Zeit vor dem Notiz-Feature: Meta-Zeile fehlt komplett.
+	delete_post_meta( $alt['id'], Flz_Ibf_Store::META_NOTIZ );
+	Flz_Ibf_Service::set_status( $alt['id'], Flz_Ibf_Logic::STATUS_WARTELISTE );
+
+	$res = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'status' => 'warteliste' ) );
+	ok( 1 === $res['total'] && 'alt@x.de' === $res['items'][0]['email'], 'Warteliste zeigt Anmeldung ohne Notiz-Meta' );
+	$all = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'per_page' => -1 ) );
+	ok( 2 === $all['total'], 'Alle-Ansicht enthält beide Anmeldungen trotz fehlender Meta-Zeile' );
+	$counts = Flz_Ibf_Store::counts( $fb );
+	ok( $counts['warteliste'] === $res['total'] && $counts['angemeldet'] + $counts['warteliste'] === $all['total'], 'Counts und Listen konsistent' );
+	$sorted = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'orderby' => 'notiz', 'order' => 'ASC', 'per_page' => -1 ) );
+	ok( 2 === $sorted['total'], 'Sortierung nach Notiz schließt fehlende Meta nicht aus' );
+	$sorted2 = Flz_Ibf_Store::query_anmeldungen( $fb, array( 'orderby_feld' => 'organisationseinheit', 'per_page' => -1 ) );
+	ok( 2 === $sorted2['total'], 'Sortierung nach Zusatzfeld schließt fehlende Meta nicht aus' );
+	$wl = Flz_Ibf_Store::get_warteliste( $fb );
+	ok( 1 === count( $wl ) && 'alt@x.de' === $wl[0]['email'], 'Warteliste (Nachrücker-Reihenfolge) enthält Alt-Anmeldung' );
+} );
+
 echo "service-smoke: OK\n";
