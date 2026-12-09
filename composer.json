@@ -1,0 +1,15 @@
+{
+  "name": "tagore-gymnasium/flz-ibf-anmeldung",
+  "description": "IBF-Anmeldung: Verwaltung innerbetrieblicher Fortbildungen mit oeffentlicher Anmeldung (Dev-Tooling only, keine Runtime-Abhaengigkeiten).",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require-dev": {
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.1",
+    "wp-coding-standards/wpcs": "^3.0"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
+  }
+}

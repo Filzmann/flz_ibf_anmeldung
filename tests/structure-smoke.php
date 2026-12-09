@@ -24,7 +24,7 @@ twp_test( 'Alle PHP-Dateien haben ABSPATH-Guard (außer Tests)', function () use
 	foreach ( $rii as $file ) {
 		$p = $file->getPathname();
 		if ( '.php' !== substr( $p, -4 ) ) { continue; }
-		if ( false !== strpos( $p, '/tests/' ) ) { continue; }
+		if ( false !== strpos( $p, '/tests/' ) || false !== strpos( $p, '/vendor/' ) || false !== strpos( $p, '/.git/' ) ) { continue; }
 		$code = file_get_contents( $p );
 		ok( false !== strpos( $code, "defined( 'ABSPATH' )" ) || false !== strpos( $code, 'defined("ABSPATH")' ), "Guard fehlt: $p" );
 	}
@@ -35,7 +35,7 @@ twp_test( 'Keine verbotenen Muster (eval, base64, externe Requests)', function (
 	foreach ( $rii as $file ) {
 		$p = $file->getPathname();
 		if ( '.php' !== substr( $p, -4 ) ) { continue; }
-		if ( false !== strpos( $p, '/tests/' ) ) { continue; }
+		if ( false !== strpos( $p, '/tests/' ) || false !== strpos( $p, '/vendor/' ) || false !== strpos( $p, '/.git/' ) ) { continue; }
 		$code = file_get_contents( $p );
 		foreach ( array( 'eval(', 'base64_decode', 'curl_exec', 'file_get_contents( \'http', 'wp_remote_' ) as $bad ) {
 			ok( false === strpos( $code, $bad ), "verbotenes Muster '$bad' in $p" );

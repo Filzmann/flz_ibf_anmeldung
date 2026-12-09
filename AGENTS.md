@@ -27,10 +27,11 @@ Freigabe; nie `git add .` verwenden.
 
 ## Commit-, Coverage- und Release-Gates
 
-- Der aktuelle Übernahmestand ist Phase 0: Die Komponente ist registriert,
-  aber noch nicht in die Remote-CI- und Coverage-Infrastruktur aufgenommen;
-  Commit- und Release-Gate bleiben blockiert (`config/quality-gates.tsv` im
-  Parent-Workspace).
+- Der aktuelle Übernahmestand ist Phase 1: Die Komponente ist registriert und
+  über den CI-Vertrag des Parent-Workspaces in die Komponenten-CI aufgenommen
+  (`ci_gate=configured`); Coverage-Baseline und Remote-Nachweise stehen noch
+  aus, Commit- und Release-Gate bleiben deshalb blockiert
+  (`config/quality-gates.tsv` im Parent-Workspace).
 - Vor jedem normalen Commit sind Status, Diff-Statistik und vollständige
   Dateiliste zu zeigen; fokussierte Tests und `./scripts/check-fast` müssen grün
   sein. Dateien werden einzeln gestaged; `git add .` bleibt verboten.
