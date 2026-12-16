@@ -1,28 +1,28 @@
-=== IBF-Anmeldung ===
+=== IBF Registration ===
 Contributors: ambulante-dienste-ev
-Tags: fortbildung, training, registration, warteliste, internal
+Tags: training, registration, waitlist, internal, events
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Verwaltung innerbetrieblicher Fortbildungen mit öffentlicher Anmeldung, Warteliste und Auswahlmodus — ohne externe Dienste und ohne Composer.
+Manage internal company training courses with public registration, a waitlist and a selection mode — no external services, no Composer.
 
 == Description ==
 
-IBF-Anmeldung verwaltet innerbetriebliche Fortbildungen (Custom Post Type `ibf_fortbildung`) mit frei konfigurierbaren Anmeldefeldern, Datum/Uhrzeit, Ort, Zielgruppe, Anmeldeschluss und Kapazität.
+IBF Registration manages internal training courses (custom post type `ibf_fortbildung`) with freely configurable registration fields, date/time, location, target audience, registration deadline and capacity.
 
-Teilnehmende melden sich ohne Login über Shortcode `[ibf_anmeldung]` oder den Gutenberg-Block `flz-ibf/anmeldung` an; auf der Fortbildungs-Einzelansicht erscheint das Formular automatisch, sobald die Fortbildung sichtbar ist. Es wird kein Platzlimit beim Anmelden durchgesetzt; das Formular schließt automatisch am Anmeldeschluss. Doppelte Anmeldungen mit gleicher E-Mail werden pro Fortbildung verhindert, eine Eingangsbestätigung geht automatisch per E-Mail raus, und die Abmeldung erfolgt über einen token-gesicherten Link.
+Participants register without a login via the shortcode `[ibf_anmeldung]` or the Gutenberg block `flz-ibf/anmeldung`; on the single training view the form appears automatically once the course is visible. No seat limit is enforced while registering; the form closes automatically at the registration deadline. Duplicate registrations with the same email address are prevented per course, a confirmation email is sent automatically, and unregistration happens via a token-secured link.
 
-Die Verwaltung (Capability `ibf_verwaltung`) sieht je Fortbildung eine sortier- und filterbare Tabelle aller Anmeldungen mit Bulk-Aktionen, Kapazitätsanzeige und CSV-Export. Pro Anmeldung kann eine interne Notiz mit Tags vergeben werden (z. B. „mehrfach teilgenommen“); beim Fokus des Feldes stehen die Tags als Badges zur Verfügung, und die Tabelle lässt sich nach Notiz-Tags filtern und sortieren. Nach dem Anmeldeschluss (Auswahlmodus) können Anmeldungen bestätigt werden, bis die Kapazität erreicht ist; weitere Bestätigungen werden abgelehnt, die übrigen Anmeldungen auf die Warteliste gesetzt. Beim Abmelden einer bestätigten Person wird die älteste Wartelisten-Anmeldung vorgeschlagen und informiert.
+The administration (capability `ibf_verwaltung`) sees a sortable and filterable table of all registrations per course with bulk actions, a capacity display and CSV export. Each registration can carry an internal note with tags (e.g. "attended multiple times"); when the field is focused, the tags are available as badges, and the table can be filtered and sorted by note tags. After the registration deadline (selection mode), registrations can be confirmed until capacity is reached; further confirmations are rejected and the remaining registrations are put on the waitlist. When a confirmed person unregisters, the oldest waitlist registration is suggested and notified.
 
-Alle Daten bleiben auf dem eigenen Server; E-Mails laufen über die WordPress-eigene Mailfunktion mit konfigurierbarem Absender.
+All data stays on your own server; emails are sent via WordPress' own mail function with a configurable sender.
 
 == Installation ==
 
-1. Plugin installieren und aktivieren (legt die Rolle `ibf_verwalter` mit der Capability `ibf_verwaltung` an).
-2. Fortbildungen unter „Fortbildungen" anlegen, Anmeldefelder konfigurieren.
-3. Shortcode `[ibf_anmeldung]` oder Block `flz-ibf/anmeldung` auf einer Seite einfügen.
-4. Absender für E-Mails unter „IBF-Einstellungen" konfigurieren.
+1. Install and activate the plugin (creates the role `ibf_verwalter` with the capability `ibf_verwaltung`).
+2. Create training courses under "Training courses" and configure the registration fields.
+3. Insert the shortcode `[ibf_anmeldung]` or the block `flz-ibf/anmeldung` on a page.
+4. Configure the email sender under "IBF Settings".

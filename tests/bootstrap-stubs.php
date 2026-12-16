@@ -123,6 +123,13 @@ function is_singular( $post_type = '' ) {
 	return isset( $GLOBALS['twp']['singular'] ) && ( '' === $post_type || $GLOBALS['twp']['singular'] === $post_type );
 }
 function wp_is_post_revision( $id ) { return false; }
+if ( ! function_exists( 'wp_kses_post' ) ) {
+	function wp_kses_post( $value ) { return (string) $value; }
+}
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	function wp_strip_all_tags( $value ) { return strip_tags( (string) $value ); }
+}
+
 function esc_html( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_attr( $t ) { return htmlspecialchars( (string) $t, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $u ) { return $u; }

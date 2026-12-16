@@ -17,7 +17,7 @@ $datum_anzeige = $fortbildung['datum'] . ( '' !== $fortbildung['uhrzeit'] ? ', '
 <html lang="de">
 <head>
 	<meta charset="utf-8" />
-	<title><?php echo esc_html( sprintf( __( 'Teilnehmerliste: %s', 'flz_ibf_anmeldung' ), $fortbildung['title'] ) ); ?></title>
+	<title><?php echo esc_html( sprintf( /* translators: %s: Titel der Fortbildung. */ __( 'Teilnehmerliste: %s', 'flz-ibf-anmeldung' ), $fortbildung['title'] ) ); ?></title>
 	<style>
 		body { font-family: sans-serif; color: #000; margin: 2rem; font-size: 12pt; }
 		h1 { font-size: 16pt; margin: 0 0 .25rem; }
@@ -34,23 +34,23 @@ $datum_anzeige = $fortbildung['datum'] . ( '' !== $fortbildung['uhrzeit'] ? ', '
 </head>
 <body>
 	<div class="toolbar">
-		<button type="button" onclick="window.print()"><?php esc_html_e( 'Drucken', 'flz_ibf_anmeldung' ); ?></button>
+		<button type="button" onclick="window.print()"><?php esc_html_e( 'Drucken', 'flz-ibf-anmeldung' ); ?></button>
 	</div>
 	<h1><?php echo esc_html( $fortbildung['title'] ); ?></h1>
 	<p class="meta">
-		<strong><?php esc_html_e( 'Datum:', 'flz_ibf_anmeldung' ); ?></strong> <?php echo esc_html( $datum_anzeige ); ?>
-		&middot; <strong><?php esc_html_e( 'Ort:', 'flz_ibf_anmeldung' ); ?></strong> <?php echo esc_html( $fortbildung['ort'] ); ?>
-		&middot; <strong><?php esc_html_e( 'Teilnehmer:', 'flz_ibf_anmeldung' ); ?></strong> <?php echo esc_html( (string) count( $teilnehmer ) ); ?>
+		<strong><?php esc_html_e( 'Datum:', 'flz-ibf-anmeldung' ); ?></strong> <?php echo esc_html( $datum_anzeige ); ?>
+		&middot; <strong><?php esc_html_e( 'Ort:', 'flz-ibf-anmeldung' ); ?></strong> <?php echo esc_html( $fortbildung['ort'] ); ?>
+		&middot; <strong><?php esc_html_e( 'Teilnehmer:', 'flz-ibf-anmeldung' ); ?></strong> <?php echo esc_html( (string) count( $teilnehmer ) ); ?>
 	</p>
 	<table>
 		<thead>
 			<tr>
 				<th scope="col">#</th>
-				<th scope="col"><?php esc_html_e( 'Name', 'flz_ibf_anmeldung' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Name', 'flz-ibf-anmeldung' ); ?></th>
 				<?php foreach ( $fortbildung['felder'] as $feld ) : ?>
 					<th scope="col"><?php echo esc_html( $feld['label'] ); ?></th>
 				<?php endforeach; ?>
-				<th scope="col"><?php esc_html_e( 'Unterschrift', 'flz_ibf_anmeldung' ); ?></th>
+				<th scope="col"><?php esc_html_e( 'Unterschrift', 'flz-ibf-anmeldung' ); ?></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -61,17 +61,17 @@ $datum_anzeige = $fortbildung['datum'] . ( '' !== $fortbildung['uhrzeit'] ? ', '
 					<?php foreach ( $fortbildung['felder'] as $feld ) : ?>
 						<td><?php echo esc_html( Flz_Ibf_Logic::feld_display_value( $an['felder'][ $feld['key'] ] ?? '' ) ); ?></td>
 					<?php endforeach; ?>
-					<td class="sig" aria-label="<?php esc_attr_e( 'Unterschrift', 'flz_ibf_anmeldung' ); ?>"></td>
+					<td class="sig" aria-label="<?php esc_attr_e( 'Unterschrift', 'flz-ibf-anmeldung' ); ?>"></td>
 				</tr>
 			<?php endforeach; ?>
 			<?php if ( array() === $teilnehmer ) : ?>
-				<tr><td colspan="<?php echo esc_attr( (string) ( 3 + count( $fortbildung['felder'] ) ) ); ?>"><?php esc_html_e( 'Noch keine bestätigten Teilnehmer.', 'flz_ibf_anmeldung' ); ?></td></tr>
+				<tr><td colspan="<?php echo esc_attr( (string) ( 3 + count( $fortbildung['felder'] ) ) ); ?>"><?php esc_html_e( 'Noch keine bestätigten Teilnehmer.', 'flz-ibf-anmeldung' ); ?></td></tr>
 			<?php endif; ?>
 		</tbody>
 	</table>
 	<div class="signatur-block">
-		<div class="feld"><?php esc_html_e( 'Datum', 'flz_ibf_anmeldung' ); ?></div>
-		<div class="feld"><?php esc_html_e( 'Unterschrift Veranstaltungsleitung', 'flz_ibf_anmeldung' ); ?></div>
+		<div class="feld"><?php esc_html_e( 'Datum', 'flz-ibf-anmeldung' ); ?></div>
+		<div class="feld"><?php esc_html_e( 'Unterschrift Veranstaltungsleitung', 'flz-ibf-anmeldung' ); ?></div>
 	</div>
 </body>
 </html>

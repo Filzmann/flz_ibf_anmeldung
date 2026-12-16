@@ -113,7 +113,7 @@ final class Flz_Ibf_Frontend {
 			// Hinweis nur für die Verwaltung; Gäste sehen nichts.
 			if ( $fortbildung_id && current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
 				return '<p class="flz-ibf-notice flz-ibf-notice-info">'
-					. esc_html__( 'IBF-Anmeldung: Diese ID ist keine Fortbildung. Bitte im Block/Shortcode eine gültige Fortbildung-ID setzen oder das Formular auf der Fortbildungsseite platzieren.', 'flz_ibf_anmeldung' )
+					. esc_html__( 'IBF-Anmeldung: Diese ID ist keine Fortbildung. Bitte im Block/Shortcode eine gültige Fortbildung-ID setzen oder das Formular auf der Fortbildungsseite platzieren.', 'flz-ibf-anmeldung' )
 					. '</p>';
 			}
 			return '';
@@ -288,20 +288,20 @@ final class Flz_Ibf_Frontend {
 		}
 		$code = sanitize_key( (string) wp_unslash( $_GET[ self::MSG_PARAM ] ) );
 		$map  = array(
-			'ok'                     => __( 'Vielen Dank für Ihre Anmeldung. Sie erhalten in Kürze eine Eingangsbestätigung per E-Mail. Die Zusage erfolgt erst nach dem Anmeldeschluss.', 'flz_ibf_anmeldung' ),
-			'duplicate'              => __( 'Für diese E-Mail-Adresse liegt bereits eine aktive Anmeldung vor.', 'flz_ibf_anmeldung' ),
-			'closed'                 => __( 'Der Anmeldeschluss ist vorbei; Anmeldungen sind nicht mehr möglich.', 'flz_ibf_anmeldung' ),
-			'not_visible'            => __( 'Diese Fortbildung ist derzeit nicht sichtbar.', 'flz_ibf_anmeldung' ),
-			'invalid'                => __( 'Bitte prüfen Sie Ihre Angaben (Pflichtfelder und Zusatzfelder).', 'flz_ibf_anmeldung' ),
-			'not_found'              => __( 'Die Fortbildung wurde nicht gefunden.', 'flz_ibf_anmeldung' ),
-			'throttled'              => __( 'Zu viele Versuche. Bitte versuchen Sie es später erneut.', 'flz_ibf_anmeldung' ),
-			'abgemeldet'             => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz_ibf_anmeldung' ),
-			'ok_abmeldung'           => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz_ibf_anmeldung' ),
-			'not_found_abmeldung'    => __( 'Der Abmeldelink ist ungültig oder bereits verwendet.', 'flz_ibf_anmeldung' ),
-			'already'                => __( 'Diese Anmeldung ist bereits abgemeldet.', 'flz_ibf_anmeldung' ),
-			'nachruecker_vorgeschlagen' => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz_ibf_anmeldung' ),
+			'ok'                     => __( 'Vielen Dank für Ihre Anmeldung. Sie erhalten in Kürze eine Eingangsbestätigung per E-Mail. Die Zusage erfolgt erst nach dem Anmeldeschluss.', 'flz-ibf-anmeldung' ),
+			'duplicate'              => __( 'Für diese E-Mail-Adresse liegt bereits eine aktive Anmeldung vor.', 'flz-ibf-anmeldung' ),
+			'closed'                 => __( 'Der Anmeldeschluss ist vorbei; Anmeldungen sind nicht mehr möglich.', 'flz-ibf-anmeldung' ),
+			'not_visible'            => __( 'Diese Fortbildung ist derzeit nicht sichtbar.', 'flz-ibf-anmeldung' ),
+			'invalid'                => __( 'Bitte prüfen Sie Ihre Angaben (Pflichtfelder und Zusatzfelder).', 'flz-ibf-anmeldung' ),
+			'not_found'              => __( 'Die Fortbildung wurde nicht gefunden.', 'flz-ibf-anmeldung' ),
+			'throttled'              => __( 'Zu viele Versuche. Bitte versuchen Sie es später erneut.', 'flz-ibf-anmeldung' ),
+			'abgemeldet'             => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz-ibf-anmeldung' ),
+			'ok_abmeldung'           => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz-ibf-anmeldung' ),
+			'not_found_abmeldung'    => __( 'Der Abmeldelink ist ungültig oder bereits verwendet.', 'flz-ibf-anmeldung' ),
+			'already'                => __( 'Diese Anmeldung ist bereits abgemeldet.', 'flz-ibf-anmeldung' ),
+			'nachruecker_vorgeschlagen' => __( 'Ihre Anmeldung wurde abgemeldet.', 'flz-ibf-anmeldung' ),
 		);
-		$text = $map[ $code ] ?? __( 'Ihre Anmeldung wurde verarbeitet.', 'flz_ibf_anmeldung' );
+		$text = $map[ $code ] ?? __( 'Ihre Anmeldung wurde verarbeitet.', 'flz-ibf-anmeldung' );
 		if ( in_array( $code, array( 'ok', 'abgemeldet', 'ok_abmeldung', 'nachruecker_vorgeschlagen' ), true ) ) {
 			return '<p class="flz-ibf-notice flz-ibf-notice-ok" role="status">' . esc_html( $text ) . '</p>';
 		}

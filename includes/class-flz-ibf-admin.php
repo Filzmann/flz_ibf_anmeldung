@@ -41,8 +41,8 @@ final class Flz_Ibf_Admin {
 	public static function add_menu(): void {
 		add_submenu_page(
 			'edit.php?post_type=' . Flz_Ibf_Store::CPT_FORTBILDUNG,
-			__( 'Anmeldungen', 'flz_ibf_anmeldung' ),
-			__( 'Anmeldungen', 'flz_ibf_anmeldung' ),
+			__( 'Anmeldungen', 'flz-ibf-anmeldung' ),
+			__( 'Anmeldungen', 'flz-ibf-anmeldung' ),
 			Flz_Ibf_Capabilities::CAP,
 			self::PAGE,
 			array( __CLASS__, 'render_page' )
@@ -55,7 +55,7 @@ final class Flz_Ibf_Admin {
 	public static function add_meta_boxes(): void {
 		add_meta_box(
 			'flz_ibf_fortbildung_meta',
-			__( 'Fortbildungsdetails', 'flz_ibf_anmeldung' ),
+			__( 'Fortbildungsdetails', 'flz-ibf-anmeldung' ),
 			array( __CLASS__, 'render_meta_box' ),
 			Flz_Ibf_Store::CPT_FORTBILDUNG,
 			'normal',
@@ -98,7 +98,7 @@ final class Flz_Ibf_Admin {
 	 */
 	public static function render_page(): void {
 		if ( ! current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
-			wp_die( esc_html__( 'Keine Berechtigung.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Keine Berechtigung.', 'flz-ibf-anmeldung' ) );
 		}
 		$fortbildung_id = absint( $_GET['fortbildung'] ?? 0 );
 		if ( ! $fortbildung_id || ! Flz_Ibf_Store::get_fortbildung( $fortbildung_id ) ) {
@@ -331,22 +331,22 @@ final class Flz_Ibf_Admin {
 	 */
 	public static function handle_csv_export(): void {
 		if ( ! current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
-			wp_die( esc_html__( 'Keine Berechtigung.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Keine Berechtigung.', 'flz-ibf-anmeldung' ) );
 		}
 		$nonce = isset( $_GET['_wpnonce'] ) ? (string) wp_unslash( $_GET['_wpnonce'] ) : '';
 		if ( ! wp_verify_nonce( $nonce, self::NONCE_CSV ) ) {
-			wp_die( esc_html__( 'Ungültiger Nonce.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Ungültiger Nonce.', 'flz-ibf-anmeldung' ) );
 		}
 		$fortbildung_id = absint( $_GET['fortbildung'] ?? 0 );
 		$fortbildung    = Flz_Ibf_Store::get_fortbildung( $fortbildung_id );
 		if ( ! $fortbildung ) {
-			wp_die( esc_html__( 'Fortbildung nicht gefunden.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Fortbildung nicht gefunden.', 'flz-ibf-anmeldung' ) );
 		}
 		$csv = Flz_Ibf_Csv::export( $fortbildung_id );
 		$filename = 'ibf-anmeldungen-' . $fortbildung_id . '-' . gmdate( 'Y-m-d' ) . '.csv';
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="' . $filename . '"' );
-		echo $csv;
+		echo $csv; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- serverseitig erzeugte CSV-Datei als Download (kein HTML-Kontext).
 		exit;
 	}
 
@@ -356,20 +356,20 @@ final class Flz_Ibf_Admin {
 	 */
 	public static function handle_teilnehmerliste(): void {
 		if ( ! current_user_can( Flz_Ibf_Capabilities::CAP ) ) {
-			wp_die( esc_html__( 'Keine Berechtigung.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Keine Berechtigung.', 'flz-ibf-anmeldung' ) );
 		}
 		$nonce = isset( $_GET['_wpnonce'] ) ? (string) wp_unslash( $_GET['_wpnonce'] ) : '';
 		if ( ! wp_verify_nonce( $nonce, self::NONCE_LISTE ) ) {
-			wp_die( esc_html__( 'Ungültiger Nonce.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Ungültiger Nonce.', 'flz-ibf-anmeldung' ) );
 		}
 		$fortbildung_id = absint( $_GET['fortbildung'] ?? 0 );
 		if ( ! Flz_Ibf_Store::get_fortbildung( $fortbildung_id ) ) {
-			wp_die( esc_html__( 'Fortbildung nicht gefunden.', 'flz_ibf_anmeldung' ) );
+			wp_die( esc_html__( 'Fortbildung nicht gefunden.', 'flz-ibf-anmeldung' ) );
 		}
 		if ( ! headers_sent() ) {
 			header( 'Content-Type: text/html; charset=utf-8' );
 		}
-		echo self::render_teilnehmerliste( $fortbildung_id );
+		echo wp_kses_post( self::render_teilnehmerliste( $fortbildung_id ) );
 		if ( ! defined( 'FLZ_IBF_TESTS' ) ) {
 			exit;
 		}
@@ -434,20 +434,20 @@ final class Flz_Ibf_Admin {
 		$changed  = absint( $_GET['changed'] ?? 0 );
 		$rejected = absint( $_GET['rejected'] ?? 0 );
 		$map = array(
-			'ok'                   => array( 'updated', __( 'Aktion ausgeführt.', 'flz_ibf_anmeldung' ) ),
-			'kapazitaet_erreicht'  => array( 'error', __( 'Kapazität erreicht: Weitere Bestätigungen wurden abgelehnt.', 'flz_ibf_anmeldung' ) ),
-			'forbidden'            => array( 'error', __( 'Keine Berechtigung für diese Aktion.', 'flz_ibf_anmeldung' ) ),
-			'bad_nonce'            => array( 'error', __( 'Sicherheitsprüfung fehlgeschlagen (Nonce).', 'flz_ibf_anmeldung' ) ),
-			'invalid_action'       => array( 'error', __( 'Unbekannte Aktion.', 'flz_ibf_anmeldung' ) ),
-			'not_found'            => array( 'error', __( 'Anmeldung nicht gefunden.', 'flz_ibf_anmeldung' ) ),
-			'nachruecker_vorgeschlagen' => array( 'updated', __( 'Abmeldung erfasst. Ein Nachrücker wurde vorgeschlagen und per E-Mail informiert.', 'flz_ibf_anmeldung' ) ),
-			'liste_fixiert'          => array( 'updated', __( 'Teilnehmerliste fixiert. Die bestätigten Teilnehmer wurden per E-Mail informiert.', 'flz_ibf_anmeldung' ) ),
+			'ok'                   => array( 'updated', __( 'Aktion ausgeführt.', 'flz-ibf-anmeldung' ) ),
+			'kapazitaet_erreicht'  => array( 'error', __( 'Kapazität erreicht: Weitere Bestätigungen wurden abgelehnt.', 'flz-ibf-anmeldung' ) ),
+			'forbidden'            => array( 'error', __( 'Keine Berechtigung für diese Aktion.', 'flz-ibf-anmeldung' ) ),
+			'bad_nonce'            => array( 'error', __( 'Sicherheitsprüfung fehlgeschlagen (Nonce).', 'flz-ibf-anmeldung' ) ),
+			'invalid_action'       => array( 'error', __( 'Unbekannte Aktion.', 'flz-ibf-anmeldung' ) ),
+			'not_found'            => array( 'error', __( 'Anmeldung nicht gefunden.', 'flz-ibf-anmeldung' ) ),
+			'nachruecker_vorgeschlagen' => array( 'updated', __( 'Abmeldung erfasst. Ein Nachrücker wurde vorgeschlagen und per E-Mail informiert.', 'flz-ibf-anmeldung' ) ),
+			'liste_fixiert'          => array( 'updated', __( 'Teilnehmerliste fixiert. Die bestätigten Teilnehmer wurden per E-Mail informiert.', 'flz-ibf-anmeldung' ) ),
 		);
-		list( $class, $text ) = $map[ $code ] ?? array( 'updated', __( 'Aktion ausgeführt.', 'flz_ibf_anmeldung' ) );
+		list( $class, $text ) = $map[ $code ] ?? array( 'updated', __( 'Aktion ausgeführt.', 'flz-ibf-anmeldung' ) );
 		if ( $changed > 0 || $rejected > 0 ) {
 			$text .= ' ' . sprintf(
 				/* translators: 1: Anzahl geändert, 2: Anzahl abgelehnt. */
-				__( '(%1$d geändert, %2$d abgelehnt)', 'flz_ibf_anmeldung' ),
+				__( '(%1$d geändert, %2$d abgelehnt)', 'flz-ibf-anmeldung' ),
 				$changed,
 				$rejected
 			);

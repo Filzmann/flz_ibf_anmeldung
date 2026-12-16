@@ -8,7 +8,7 @@
  * Author: ambulante dienste e.V.
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: flz_ibf_anmeldung
+ * Text Domain: flz-ibf-anmeldung
  * Domain Path: /languages
  *
  * @package flz_ibf_anmeldung

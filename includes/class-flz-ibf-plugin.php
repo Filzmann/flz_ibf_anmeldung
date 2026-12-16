@@ -16,7 +16,7 @@ final class Flz_Ibf_Plugin {
 	 * Wird bei plugins_loaded ausgeführt.
 	 */
 	public static function boot(): void {
-		load_plugin_textdomain( 'flz_ibf_anmeldung', false, dirname( plugin_basename( FLZ_IBF_ANMELDUNG_FILE ) ) . '/languages' );
+		load_plugin_textdomain( 'flz-ibf-anmeldung', false, dirname( plugin_basename( FLZ_IBF_ANMELDUNG_FILE ) ) . '/languages' );
 
 		add_action( 'init', array( 'Flz_Ibf_Post_Types', 'register' ) );
 

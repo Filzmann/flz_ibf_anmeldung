@@ -34,16 +34,16 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 	public function get_columns(): array {
 		$columns = array(
 			'cb'       => '<input type="checkbox" />',
-			'name'     => __( 'Name', 'flz_ibf_anmeldung' ),
-			'email'    => __( 'E-Mail', 'flz_ibf_anmeldung' ),
+			'name'     => __( 'Name', 'flz-ibf-anmeldung' ),
+			'email'    => __( 'E-Mail', 'flz-ibf-anmeldung' ),
 		);
 		foreach ( $this->fortbildung['felder'] as $feld ) {
 			$columns[ 'feld_' . $feld['key'] ] = $feld['label'];
 		}
-		$columns['status']   = __( 'Status', 'flz_ibf_anmeldung' );
-		$columns['priority'] = __( 'Priorität', 'flz_ibf_anmeldung' );
-		$columns['notiz']    = __( 'Notiz (Tags)', 'flz_ibf_anmeldung' );
-		$columns['created']  = __( 'Angemeldet am', 'flz_ibf_anmeldung' );
+		$columns['status']   = __( 'Status', 'flz-ibf-anmeldung' );
+		$columns['priority'] = __( 'Priorität', 'flz-ibf-anmeldung' );
+		$columns['notiz']    = __( 'Notiz (Tags)', 'flz-ibf-anmeldung' );
+		$columns['created']  = __( 'Angemeldet am', 'flz-ibf-anmeldung' );
 		return $columns;
 	}
 
@@ -64,10 +64,10 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 
 	public function get_bulk_actions(): array {
 		return array(
-			'bestaetigen' => __( 'Bestätigen', 'flz_ibf_anmeldung' ),
-			'warteliste'  => __( 'Auf Warteliste setzen', 'flz_ibf_anmeldung' ),
-			'abmelden'    => __( 'Abmelden', 'flz_ibf_anmeldung' ),
-			'krank'       => __( 'Als krank entfernen', 'flz_ibf_anmeldung' ),
+			'bestaetigen' => __( 'Bestätigen', 'flz-ibf-anmeldung' ),
+			'warteliste'  => __( 'Auf Warteliste setzen', 'flz-ibf-anmeldung' ),
+			'abmelden'    => __( 'Abmelden', 'flz-ibf-anmeldung' ),
+			'krank'       => __( 'Als krank entfernen', 'flz-ibf-anmeldung' ),
 		);
 	}
 
@@ -138,16 +138,16 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 				Flz_Ibf_Admin::NONCE_ADMIN
 			);
 			$label = array(
-				'bestaetigen' => __( 'Bestätigen', 'flz_ibf_anmeldung' ),
-				'warteliste'  => __( 'Warteliste', 'flz_ibf_anmeldung' ),
-				'abmelden'    => __( 'Abmelden', 'flz_ibf_anmeldung' ),
-				'krank'       => __( 'Als krank entfernen', 'flz_ibf_anmeldung' ),
+				'bestaetigen' => __( 'Bestätigen', 'flz-ibf-anmeldung' ),
+				'warteliste'  => __( 'Warteliste', 'flz-ibf-anmeldung' ),
+				'abmelden'    => __( 'Abmelden', 'flz-ibf-anmeldung' ),
+				'krank'       => __( 'Als krank entfernen', 'flz-ibf-anmeldung' ),
 			) [ $aktion ];
 			$extra = 'krank' === $aktion ? ' class="flz-ibf-aktion-krank"' : '';
 			$actions[ $aktion ] = sprintf( '<a href="%s"%s>%s</a>', esc_url( $url ), $extra, esc_html( $label ) );
 		}
 		$nachrueck = '' !== (string) $item['nachrueck']
-			? ' <span class="flz-ibf-badge">' . esc_html__( 'Nachrücker vorgeschlagen', 'flz_ibf_anmeldung' ) . '</span>'
+			? ' <span class="flz-ibf-badge">' . esc_html__( 'Nachrücker vorgeschlagen', 'flz-ibf-anmeldung' ) . '</span>'
 			: '';
 		return sprintf(
 			'<strong>%s</strong>%s<div class="row-actions">%s</div>',
@@ -178,9 +178,9 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			. '<input type="number" id="flz-ibf-prio-%1$d" name="priority" value="%d" min="0" step="1" class="small-text" form="flz-ibf-row-form" />'
 			. ' <button class="button button-small" type="submit" form="flz-ibf-row-form">%s</button>',
 			(int) $item['id'],
-			esc_html__( 'Priorität', 'flz_ibf_anmeldung' ),
+			esc_html__( 'Priorität', 'flz-ibf-anmeldung' ),
 			(int) $item['priority'],
-			esc_html__( 'Speichern', 'flz_ibf_anmeldung' )
+			esc_html__( 'Speichern', 'flz-ibf-anmeldung' )
 		);
 	}
 
@@ -191,9 +191,9 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			. 'class="flz-ibf-notiz-input" list="flz-ibf-notiz-datalist" form="flz-ibf-row-form" '
 			. 'placeholder="%s" autocomplete="off" />',
 			(int) $item['id'],
-			esc_html__( 'Interne Notiz (Tags, kommagetrennt)', 'flz_ibf_anmeldung' ),
+			esc_html__( 'Interne Notiz (Tags, kommagetrennt)', 'flz-ibf-anmeldung' ),
 			esc_attr( (string) $item['notiz'] ),
-			esc_attr__( 'z. B. mehrfach teilgenommen', 'flz_ibf_anmeldung' )
+			esc_attr__( 'z. B. mehrfach teilgenommen', 'flz-ibf-anmeldung' )
 		);
 	}
 
@@ -218,7 +218,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 			'<a href="%s"%s>%s <span class="count">(%d)</span></a>',
 			esc_url( $base ),
 			'' === $current ? ' class="current"' : '',
-			esc_html__( 'Alle', 'flz_ibf_anmeldung' ),
+			esc_html__( 'Alle', 'flz-ibf-anmeldung' ),
 			array_sum( $counts )
 		);
 		foreach ( $counts as $status => $count ) {
@@ -230,7 +230,7 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 				$count
 			);
 		}
-		echo '<ul class="subsubsub">' . implode( ' | ', $views ) . '</ul>';
+		echo wp_kses_post( '<ul class="subsubsub">' . implode( ' | ', $views ) . '</ul>' );
 	}
 
 	public function extra_tablenav( $which ): void {
@@ -243,9 +243,9 @@ class Flz_Ibf_List_Table extends WP_List_Table {
 		$notiz_current = isset( $_REQUEST['notiz'] ) ? (string) wp_unslash( $_REQUEST['notiz'] ) : '';
 		$tags          = Flz_Ibf_Store::distinct_notizen();
 		if ( array() !== $tags ) {
-			echo '<label class="screen-reader-text" for="flz-ibf-filter-notiz">' . esc_html__( 'Nach Notiz-Tag filtern', 'flz_ibf_anmeldung' ) . '</label>';
+			echo '<label class="screen-reader-text" for="flz-ibf-filter-notiz">' . esc_html__( 'Nach Notiz-Tag filtern', 'flz-ibf-anmeldung' ) . '</label>';
 			echo '<select name="notiz" id="flz-ibf-filter-notiz">';
-			echo '<option value="">' . esc_html__( 'Alle Notizen', 'flz_ibf_anmeldung' ) . '</option>';
+			echo '<option value="">' . esc_html__( 'Alle Notizen', 'flz-ibf-anmeldung' ) . '</option>';
 			foreach ( $tags as $tag ) {
 				printf( '<option value="%s"%s>%s</option>', esc_attr( $tag ), selected( $notiz_current, $tag, false ), esc_html( $tag ) );
 			}

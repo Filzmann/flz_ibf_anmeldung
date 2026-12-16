@@ -20,10 +20,10 @@ final class Flz_Ibf_Post_Types {
 			Flz_Ibf_Store::CPT_FORTBILDUNG,
 			array(
 				'labels'              => array(
-					'name'          => __( 'Fortbildungen', 'flz_ibf_anmeldung' ),
-					'singular_name' => __( 'Fortbildung', 'flz_ibf_anmeldung' ),
-					'add_new_item'  => __( 'Neue Fortbildung', 'flz_ibf_anmeldung' ),
-					'edit_item'     => __( 'Fortbildung bearbeiten', 'flz_ibf_anmeldung' ),
+					'name'          => __( 'Fortbildungen', 'flz-ibf-anmeldung' ),
+					'singular_name' => __( 'Fortbildung', 'flz-ibf-anmeldung' ),
+					'add_new_item'  => __( 'Neue Fortbildung', 'flz-ibf-anmeldung' ),
+					'edit_item'     => __( 'Fortbildung bearbeiten', 'flz-ibf-anmeldung' ),
 				),
 				'public'              => true,
 				'show_ui'             => true,
@@ -43,8 +43,8 @@ final class Flz_Ibf_Post_Types {
 			Flz_Ibf_Store::CPT_ANMELDUNG,
 			array(
 				'labels'              => array(
-					'name'          => __( 'Anmeldungen', 'flz_ibf_anmeldung' ),
-					'singular_name' => __( 'Anmeldung', 'flz_ibf_anmeldung' ),
+					'name'          => __( 'Anmeldungen', 'flz-ibf-anmeldung' ),
+					'singular_name' => __( 'Anmeldung', 'flz-ibf-anmeldung' ),
 				),
 				'public'              => false,
 				'publicly_queryable'  => false,

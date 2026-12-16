@@ -311,7 +311,7 @@ final class Flz_Ibf_Logic {
 	 * Text sanitizen (ohne WordPress: trim, Steuerzeichen und Tags entfernen).
 	 */
 	public static function clean_text( string $text ): string {
-		$text = strip_tags( $text );
+		$text = wp_strip_all_tags( $text );
 		$text = preg_replace( '/[\r\n\t]+/', ' ', $text );
 		return trim( (string) $text );
 	}
@@ -351,18 +351,24 @@ final class Flz_Ibf_Logic {
 	 * @return string CSV-Inhalt.
 	 */
 	public static function build_csv( array $headers, array $rows ): string {
-		$out = fopen( 'php://temp', 'r+' );
-		if ( false === $out ) {
-			return '';
-		}
-		fputcsv( $out, $headers, ';', '"', '' );
+		$line = static function ( array $fields ): string {
+			$cells = array_map(
+				static function ( $field ): string {
+					$field = (string) $field;
+					if ( strpbrk( $field, ';' . chr( 34 ) . chr( 13 ) . chr( 10 ) ) !== false ) {
+						return '"' . str_replace( '"', '""', $field ) . '"';
+					}
+					return $field;
+				},
+				$fields
+			);
+			return implode( ';', $cells );
+		};
+		$lines = array( $line( $headers ) );
 		foreach ( $rows as $row ) {
-			fputcsv( $out, array_values( $row ), ';', '"', '' );
+			$lines[] = $line( array_values( $row ) );
 		}
-		rewind( $out );
-		$csv = (string) stream_get_contents( $out );
-		fclose( $out );
-		return $csv;
+		return implode( "\n", $lines ) . "\n";
 	}
 
 	/**
@@ -379,15 +385,12 @@ final class Flz_Ibf_Logic {
 	 * @return array<string, string>
 	 */
 	public static function status_labels(): array {
-		$t = static function ( string $s ): string {
-			return function_exists( '__' ) ? __( $s, 'flz_ibf_anmeldung' ) : $s;
-		};
 		return array(
-			self::STATUS_ANGEMELDET => $t( 'angemeldet' ),
-			self::STATUS_BESTAETIGT => $t( 'bestätigt' ),
-			self::STATUS_WARTELISTE => $t( 'warteliste' ),
-			self::STATUS_KRANK      => $t( 'krank' ),
-			self::STATUS_ABGEMELDET => $t( 'abgemeldet' ),
+			self::STATUS_ANGEMELDET => __( 'angemeldet', 'flz-ibf-anmeldung' ),
+			self::STATUS_BESTAETIGT => __( 'bestätigt', 'flz-ibf-anmeldung' ),
+			self::STATUS_WARTELISTE => __( 'warteliste', 'flz-ibf-anmeldung' ),
+			self::STATUS_KRANK      => __( 'krank', 'flz-ibf-anmeldung' ),
+			self::STATUS_ABGEMELDET => __( 'abgemeldet', 'flz-ibf-anmeldung' ),
 		);
 	}
 
@@ -418,8 +421,8 @@ final class Flz_Ibf_Logic {
 	 */
 	public static function feld_display_value( $value ): string {
 		if ( is_bool( $value ) ) {
-			$ja   = function_exists( '__' ) ? __( 'ja', 'flz_ibf_anmeldung' ) : 'ja';
-			$nein = function_exists( '__' ) ? __( 'nein', 'flz_ibf_anmeldung' ) : 'nein';
+			$ja   = function_exists( '__' ) ? __( 'ja', 'flz-ibf-anmeldung' ) : 'ja';
+			$nein = function_exists( '__' ) ? __( 'nein', 'flz-ibf-anmeldung' ) : 'nein';
 			return $value ? $ja : $nein;
 		}
 		return (string) $value;

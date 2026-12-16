@@ -26,7 +26,7 @@ final class Flz_Ibf_Privacy {
 
 	public static function register_exporter( array $exporters ): array {
 		$exporters[ self::EXPORTER_ID ] = array(
-			'exporter_friendly_name' => __( 'FLZ IBF-Anmeldungen', 'flz_ibf_anmeldung' ),
+			'exporter_friendly_name' => __( 'FLZ IBF-Anmeldungen', 'flz-ibf-anmeldung' ),
 			'callback'               => array( __CLASS__, 'export' ),
 		);
 		return $exporters;
@@ -34,7 +34,7 @@ final class Flz_Ibf_Privacy {
 
 	public static function register_eraser( array $erasers ): array {
 		$erasers[ self::ERASER_ID ] = array(
-			'eraser_friendly_name' => __( 'FLZ IBF-Anmeldungen', 'flz_ibf_anmeldung' ),
+			'eraser_friendly_name' => __( 'FLZ IBF-Anmeldungen', 'flz-ibf-anmeldung' ),
 			'callback'             => array( __CLASS__, 'erase' ),
 		);
 		return $erasers;
@@ -82,7 +82,7 @@ final class Flz_Ibf_Privacy {
 			}
 			$data[] = array(
 				'group_id'    => 'flz_ibf_anmeldungen',
-				'group_label' => __( 'IBF-Anmeldungen', 'flz_ibf_anmeldung' ),
+				'group_label' => __( 'IBF-Anmeldungen', 'flz-ibf-anmeldung' ),
 				'item_id'     => 'flz-ibf-anmeldung-' . $an['id'],
 				'data'        => $props,
 			);

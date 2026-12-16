@@ -4,7 +4,7 @@ Alle wesentlichen Änderungen an `flz_ibf_anmeldung` werden in dieser Datei
 dokumentiert. Ein Datum wird erst bei einer tatsächlichen Veröffentlichung
 ergänzt.
 
-## Unreleased
+## 0.1.0 (unreleased)
 
 - Feature: Aufbewahrungsfrist mit automatischem DSGVO-Löschlauf —
   Einstellung „Aufbewahrungsfrist in Monaten“ (Ganzzahl 0–120, Default 12,

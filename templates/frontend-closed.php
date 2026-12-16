@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 		echo esc_html(
 			sprintf(
 				/* translators: %s: Anmeldeschluss-Datum. */
-				__( 'Die Anmeldung für diese Fortbildung ist geschlossen (Anmeldeschluss: %s).', 'flz_ibf_anmeldung' ),
+				__( 'Die Anmeldung für diese Fortbildung ist geschlossen (Anmeldeschluss: %s).', 'flz-ibf-anmeldung' ),
 				$fortbildung['anmeldeschluss']
 			)
 		);
